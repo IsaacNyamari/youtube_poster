@@ -368,7 +368,7 @@ new #[Title('Videos')] class extends Component {
                     </flux:table.cell>
 
                     <flux:table.cell>
-                        <span class="text-sm">{{ $video->created_at->format('M j, H:i') }}</span>
+                        <span class="text-sm">{{ $video->created_at->format($video->scheduled_at->isCurrentYear() ? 'M j, H:i' : 'M j Y, H:i') }}</span>
                     </flux:table.cell>
 
                     <flux:table.cell>
@@ -379,7 +379,7 @@ new #[Title('Videos')] class extends Component {
                     </flux:table.cell>
 
                     <flux:table.cell>
-                        <span class="whitespace-nowrap text-sm">{{ $video->scheduled_at?->setTimezone($this->timezone)->format('M j, H:i') ?? '—' }}</span>
+                        <span class="whitespace-nowrap text-sm">{{ $video->scheduled_at?->setTimezone($this->timezone)->format($video->scheduled_at->isCurrentYear() ? 'M j, H:i' : 'M j Y, H:i') ?? '—' }}</span>
                         @if ($video->youtubeUrl())
                             <div><a href="{{ $video->youtubeUrl() }}" target="_blank" class="text-xs text-blue-500 hover:underline">{{ __('View on YouTube') }}</a></div>
                         @endif
@@ -442,9 +442,9 @@ new #[Title('Videos')] class extends Component {
 
                 <div class="mt-2 space-y-1 text-xs text-zinc-500 [overflow-wrap:anywhere]">
                     <div>{{ __('Audio') }}: {{ $video->audioTrack?->title ?? '—' }}</div>
-                    <div>{{ __('Generated') }}: {{ $video->created_at->format('M j, H:i') }}</div>
+                    <div>{{ __('Generated') }}: {{ $video->created_at->format($video->scheduled_at->isCurrentYear() ? 'M j, H:i' : 'M j Y, H:i') }}</div>
                     @if ($video->scheduled_at)
-                        <div>{{ __('Scheduled') }}: {{ $video->scheduled_at->setTimezone($this->timezone)->format('M j, H:i') }}</div>
+                        <div>{{ __('Scheduled') }}: {{ $video->scheduled_at->setTimezone($this->timezone)->format($video->scheduled_at->isCurrentYear() ? 'M j, H:i' : 'M j Y, H:i') }}</div>
                     @endif
                     @if ($video->youtubeUrl())
                         <div><a href="{{ $video->youtubeUrl() }}" target="_blank" class="text-blue-500 hover:underline">{{ __('View on YouTube') }}</a></div>

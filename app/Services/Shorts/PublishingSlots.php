@@ -13,6 +13,11 @@ use RuntimeException;
 class PublishingSlots
 {
     /**
+     * How far into the future videos can be scheduled (two years).
+     */
+    public const MAX_DAYS_AHEAD = 730;
+
+    /**
      * Upcoming free publishing slots (UTC), derived from the configured times and frequency.
      *
      * @return \Generator<int, CarbonImmutable>
@@ -39,7 +44,7 @@ class PublishingSlots
         $day = CarbonImmutable::now($timezone)->startOfDay();
         $earliest = now()->addMinutes(2);
 
-        for ($i = 0; $i < 730; $i++, $day = $day->addDay()) {
+        for ($i = 0; $i <= self::MAX_DAYS_AHEAD; $i++, $day = $day->addDay()) {
             if ((int) $anchor->diffInDays($day) % $everyDays !== 0) {
                 continue;
             }
