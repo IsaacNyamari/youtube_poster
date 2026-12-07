@@ -192,7 +192,7 @@ new #[Title('Publishing')] class extends Component {
             <flux:subheading>{{ __('Posting times, frequency and the upcoming upload queue.') }}</flux:subheading>
         </div>
 
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
             <flux:button icon="calendar-days" wire:click="fillSchedule">{{ __('Fill schedule now') }}</flux:button>
             <flux:button icon="arrows-right-left" wire:click="refitSchedule" wire:confirm="{{ __('Move every upcoming scheduled video onto the current posting times?') }}">{{ __('Re-fit schedule') }}</flux:button>
             <flux:button wire:click="togglePause" :icon="$this->paused ? 'play' : 'pause'" :variant="$this->paused ? 'danger' : 'filled'">
@@ -214,7 +214,7 @@ new #[Title('Publishing')] class extends Component {
     @endif
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <form wire:submit="save" class="space-y-4 rounded-xl border border-zinc-200 p-5 dark:border-zinc-700 lg:col-span-1">
+        <form wire:submit="save" class="space-y-4 rounded-xl border border-zinc-200 p-5 dark:border-zinc-700 min-w-0 lg:col-span-1">
             <flux:heading>{{ __('Schedule preferences') }}</flux:heading>
 
             <flux:input wire:model="postTimes" :label="__('Posting times (24h, comma separated)')" placeholder="09:00, 15:00, 20:00" />
@@ -243,24 +243,28 @@ new #[Title('Publishing')] class extends Component {
             <flux:button type="submit" variant="primary">{{ __('Save') }}</flux:button>
         </form>
 
-        <div class="space-y-6 lg:col-span-2">
+        <div class="min-w-0 space-y-6 lg:col-span-2">
             <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-700">
-                <div class="mb-3 flex items-center justify-between">
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <flux:heading>{{ __('Upcoming scheduled posts') }}</flux:heading>
                     <flux:text class="text-xs">{{ __(':n ready videos not yet scheduled', ['n' => $this->queue['unscheduled']]) }}</flux:text>
                 </div>
 
                 <div class="divide-y divide-zinc-200 dark:divide-zinc-700">
                     @forelse ($this->upcoming as $video)
-                        <div class="flex items-center gap-3 py-2" wire:key="up-{{ $video->id }}">
-                            <div class="w-40 shrink-0 text-sm font-medium">{{ $video->scheduled_at->setTimezone($timezone)->format('D, M j · H:i') }}</div>
-                            <div class="min-w-0 flex-1 truncate text-sm">{{ $video->title }}</div>
-                            @if ($video->publish_status === 'publishing')
-                                <flux:badge size="sm" color="blue">{{ __('uploading') }}</flux:badge>
-                            @else
-                                <flux:button size="xs" variant="ghost" wire:click="publishNow({{ $video->id }})">{{ __('Now') }}</flux:button>
-                                <flux:button size="xs" variant="ghost" wire:click="unschedule({{ $video->id }})">{{ __('Remove') }}</flux:button>
-                            @endif
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2" wire:key="up-{{ $video->id }}">
+                            <div class="min-w-0 basis-full sm:flex sm:basis-0 sm:grow sm:items-center sm:gap-3">
+                                <div class="text-sm font-medium sm:w-40 sm:shrink-0">{{ $video->scheduled_at->setTimezone($timezone)->format('D, M j · H:i') }}</div>
+                                <div class="min-w-0 truncate text-sm sm:flex-1">{{ $video->title }}</div>
+                            </div>
+                            <div class="ms-auto flex shrink-0 items-center gap-1">
+                                @if ($video->publish_status === 'publishing')
+                                    <flux:badge size="sm" color="blue">{{ __('uploading') }}</flux:badge>
+                                @else
+                                    <flux:button size="xs" variant="ghost" wire:click="publishNow({{ $video->id }})">{{ __('Now') }}</flux:button>
+                                    <flux:button size="xs" variant="ghost" wire:click="unschedule({{ $video->id }})">{{ __('Remove') }}</flux:button>
+                                @endif
+                            </div>
                         </div>
                     @empty
                         <flux:text class="py-2">{{ __('Nothing scheduled yet.') }}</flux:text>
@@ -269,7 +273,7 @@ new #[Title('Publishing')] class extends Component {
             </div>
 
             <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-700">
-                <div class="mb-3 flex items-center justify-between">
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <flux:heading>{{ __('Failed uploads') }}</flux:heading>
                     @if ($this->failed->isNotEmpty())
                         <flux:button size="sm" wire:click="retryAll">{{ __('Retry all') }}</flux:button>
@@ -281,7 +285,7 @@ new #[Title('Publishing')] class extends Component {
                         <div class="flex items-start gap-3 py-2" wire:key="fail-{{ $video->id }}">
                             <div class="min-w-0 flex-1">
                                 <div class="truncate text-sm font-medium">{{ $video->title }}</div>
-                                <div class="text-xs text-red-500">{{ \Illuminate\Support\Str::limit($video->publish_error, 200) }}</div>
+                                <div class="text-xs text-red-500 [overflow-wrap:anywhere]">{{ \Illuminate\Support\Str::limit($video->publish_error, 200) }}</div>
                             </div>
                             <flux:button size="xs" wire:click="retry({{ $video->id }})">{{ __('Retry') }}</flux:button>
                         </div>
@@ -297,7 +301,7 @@ new #[Title('Publishing')] class extends Component {
                 <flux:text class="mt-1">
                     {{ __(':jobs queued job(s), :failed failed job(s).', ['jobs' => $this->queue['jobs'], 'failed' => $this->queue['failed']]) }}
                 </flux:text>
-                <flux:text class="mt-1 text-xs">{{ __('Run a worker: php artisan queue:work --queue=publish,default,render — and the scheduler: php artisan schedule:work') }}</flux:text>
+                <flux:text class="mt-1 text-xs [overflow-wrap:anywhere]">{{ __('Run a worker: php artisan queue:work --queue=publish,default,render — and the scheduler: php artisan schedule:work') }}</flux:text>
                 @if ($this->queue['failed'])
                     <flux:button size="sm" class="mt-3" wire:click="retryFailedJobs">{{ __('Retry failed queue jobs') }}</flux:button>
                 @endif

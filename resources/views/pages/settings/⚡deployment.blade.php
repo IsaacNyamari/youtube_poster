@@ -113,7 +113,7 @@ new #[Title('Deployment')] class extends Component {
             <form wire:submit="deploy" class="space-y-4">
                 <flux:input wire:model="branch" :label="__('Branch')" />
 
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     <flux:button type="submit" variant="primary" icon="rocket-launch" :disabled="$this->hasActiveDeployment">
                         {{ $this->hasActiveDeployment ? __('Pulling…') : __('Pull latest changes') }}
                     </flux:button>

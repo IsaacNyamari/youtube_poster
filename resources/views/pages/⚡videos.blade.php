@@ -309,7 +309,7 @@ new #[Title('Videos')] class extends Component {
         </div>
     @endif
 
-    <div class="hidden lg:block">
+    <div class="hidden xl:block">
     <flux:table :paginate="$this->videos">
         <flux:table.columns>
             <flux:table.column class="w-8"></flux:table.column>
@@ -349,10 +349,10 @@ new #[Title('Videos')] class extends Component {
                             <div class="max-w-xs">
                                 <div class="whitespace-normal text-sm font-medium">{{ $video->title }}</div>
                                 @if ($video->render_error)
-                                    <div class="mt-1 whitespace-normal text-xs text-red-500">{{ \Illuminate\Support\Str::limit($video->render_error, 160) }}</div>
+                                    <div class="mt-1 whitespace-normal text-xs text-red-500 [overflow-wrap:anywhere]">{{ \Illuminate\Support\Str::limit($video->render_error, 160) }}</div>
                                 @endif
                                 @if ($video->publish_error)
-                                    <div class="mt-1 whitespace-normal text-xs text-red-500">{{ \Illuminate\Support\Str::limit($video->publish_error, 160) }}</div>
+                                    <div class="mt-1 whitespace-normal text-xs text-red-500 [overflow-wrap:anywhere]">{{ \Illuminate\Support\Str::limit($video->publish_error, 160) }}</div>
                                 @endif
                             </div>
                         </div>
@@ -400,9 +400,9 @@ new #[Title('Videos')] class extends Component {
     </flux:table>
     </div>
 
-    <div class="space-y-3 lg:hidden">
+    <div class="grid grid-cols-1 content-start gap-3 md:grid-cols-2 xl:hidden">
         @forelse ($this->videos as $video)
-            <div class="rounded-xl border border-zinc-200 p-3 dark:border-zinc-700" wire:key="card-{{ $video->id }}">
+            <div class="min-w-0 rounded-xl border border-zinc-200 p-3 dark:border-zinc-700" wire:key="card-{{ $video->id }}">
                 <div class="flex gap-3">
                     <flux:checkbox wire:model.live="selected" :value="$video->id" class="mt-1" />
 
@@ -422,15 +422,11 @@ new #[Title('Videos')] class extends Component {
                         </div>
                     @endif
 
-                    <div class="min-w-0 flex-1">
+                    <div class="min-w-0 flex-1 [overflow-wrap:anywhere]">
                         <div class="text-sm font-medium leading-snug">{{ $video->title }}</div>
                         <div class="mt-1 text-xs text-zinc-500">
                             {{ __('Answer') }}: <span class="font-mono font-semibold text-zinc-900 dark:text-zinc-100">{{ $video->odd_number }}</span>
                             ({{ __('among') }} {{ $video->base_number }})
-                        </div>
-                        <div class="mt-2 flex flex-wrap gap-1">
-                            <flux:badge size="sm" :color="match ($video->render_status) { 'ready' => 'green', 'failed' => 'red', default => 'amber' }">{{ __('render') }}: {{ $video->render_status }}</flux:badge>
-                            <flux:badge size="sm" :color="match ($video->publish_status) { 'published' => 'green', 'scheduled' => 'blue', 'publishing' => 'blue', 'failed' => 'red', default => 'zinc' }">{{ $video->publish_status }}</flux:badge>
                         </div>
                     </div>
 
@@ -439,7 +435,12 @@ new #[Title('Videos')] class extends Component {
                     </div>
                 </div>
 
-                <div class="mt-3 space-y-1 text-xs text-zinc-500">
+                <div class="mt-3 flex flex-wrap gap-1">
+                    <flux:badge size="sm" :color="match ($video->render_status) { 'ready' => 'green', 'failed' => 'red', default => 'amber' }">{{ __('render') }}: {{ $video->render_status }}</flux:badge>
+                    <flux:badge size="sm" :color="match ($video->publish_status) { 'published' => 'green', 'scheduled' => 'blue', 'publishing' => 'blue', 'failed' => 'red', default => 'zinc' }">{{ $video->publish_status }}</flux:badge>
+                </div>
+
+                <div class="mt-2 space-y-1 text-xs text-zinc-500 [overflow-wrap:anywhere]">
                     <div>{{ __('Audio') }}: {{ $video->audioTrack?->title ?? '—' }}</div>
                     <div>{{ __('Generated') }}: {{ $video->created_at->format('M j, H:i') }}</div>
                     @if ($video->scheduled_at)
@@ -460,7 +461,7 @@ new #[Title('Videos')] class extends Component {
             <flux:text>{{ __('No videos found.') }}</flux:text>
         @endforelse
 
-        <flux:pagination :paginator="$this->videos" />
+        <flux:pagination :paginator="$this->videos" class="md:col-span-2" />
     </div>
 
     <flux:modal name="preview" class="w-full max-w-md" x-on:close="$wire.closePreview()">

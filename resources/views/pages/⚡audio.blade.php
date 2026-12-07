@@ -108,7 +108,7 @@ new #[Title('Audio Library')] class extends Component {
     </div>
 
     <form wire:submit="save" class="space-y-4 rounded-xl border border-zinc-200 p-5 dark:border-zinc-700">
-        <flux:input type="file" wire:model="uploads" multiple :label="__('Audio files (mp3, wav, m4a, aac, ogg, flac, opus — max 12 MB each)')" accept="audio/*" />
+        <flux:input type="file" wire:model="uploads" multiple :label="__('Audio files')" :description="__('mp3, wav, m4a, aac, ogg, flac, opus. Max 12 MB each.')" accept="audio/*" />
 
         @error('uploads.*') <flux:text class="!text-red-500">{{ $message }}</flux:text> @enderror
 
@@ -140,6 +140,37 @@ new #[Title('Audio Library')] class extends Component {
         @endif
     </div>
 
+    <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:hidden">
+        @forelse ($this->tracks as $track)
+            <div class="min-w-0 space-y-3 rounded-xl border border-zinc-200 p-3 dark:border-zinc-700" wire:key="track-card-{{ $track->id }}">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0 [overflow-wrap:anywhere]">
+                        <div class="text-sm font-medium">{{ $track->title }}</div>
+                        <div class="text-xs text-zinc-500">{{ strtoupper(pathinfo($track->path, PATHINFO_EXTENSION)) }} · {{ $track->duration ? gmdate('i:s', (int) round($track->duration)) : '—' }} · {{ number_format($track->size / 1048576, 2) }} MB</div>
+                    </div>
+                    <flux:badge size="sm" class="shrink-0" :color="$track->is_active ? 'green' : 'zinc'">{{ $track->is_active ? __('Active') : __('Inactive') }}</flux:badge>
+                </div>
+
+                <audio controls preload="none" class="h-9 w-full max-w-full" src="{{ route('media.audio', $track) }}"></audio>
+
+                <div class="text-xs text-zinc-500 [overflow-wrap:anywhere]">
+                    <div>{{ $track->licenseLabel() }} · {{ __('used in :n videos', ['n' => $track->videos_count]) }}</div>
+                    @if ($track->license_note)
+                        <div>{{ $track->license_note }}</div>
+                    @endif
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <flux:button size="sm" wire:click="toggleActive({{ $track->id }})">{{ $track->is_active ? __('Deactivate') : __('Activate') }}</flux:button>
+                    <flux:button size="sm" variant="ghost" icon="trash" wire:click="delete({{ $track->id }})" wire:confirm="{{ __('Delete this track? Existing videos keep their rendered audio.') }}">{{ __('Delete') }}</flux:button>
+                </div>
+            </div>
+        @empty
+            <flux:text>{{ __('No audio uploaded yet.') }}</flux:text>
+        @endforelse
+    </div>
+
+    <div class="hidden 2xl:block">
     <flux:table>
         <flux:table.columns>
             <flux:table.column>{{ __('Track') }}</flux:table.column>
@@ -156,18 +187,18 @@ new #[Title('Audio Library')] class extends Component {
             @forelse ($this->tracks as $track)
                 <flux:table.row :key="$track->id">
                     <flux:table.cell>
-                        <div class="font-medium">{{ $track->title }}</div>
-                        <div class="text-xs text-zinc-500">{{ $track->original_name }} · {{ strtoupper(pathinfo($track->path, PATHINFO_EXTENSION)) }}</div>
+                        <div class="max-w-56 truncate font-medium" title="{{ $track->title }}">{{ $track->title }}</div>
+                        <div class="max-w-56 truncate text-xs text-zinc-500" title="{{ $track->original_name }}">{{ $track->original_name }} · {{ strtoupper(pathinfo($track->path, PATHINFO_EXTENSION)) }}</div>
                     </flux:table.cell>
                     <flux:table.cell>
-                        <audio controls preload="none" class="h-9 w-56" src="{{ route('media.audio', $track) }}"></audio>
+                        <audio controls preload="none" class="h-9 w-44" src="{{ route('media.audio', $track) }}"></audio>
                     </flux:table.cell>
                     <flux:table.cell>{{ $track->duration ? gmdate('i:s', (int) round($track->duration)) : '—' }}</flux:table.cell>
                     <flux:table.cell>{{ number_format($track->size / 1048576, 2) }} MB</flux:table.cell>
                     <flux:table.cell>
                         <div class="text-sm">{{ $track->licenseLabel() }}</div>
                         @if ($track->license_note)
-                            <div class="max-w-48 truncate text-xs text-zinc-500" title="{{ $track->license_note }}">{{ $track->license_note }}</div>
+                            <div class="max-w-36 truncate text-xs text-zinc-500" title="{{ $track->license_note }}">{{ $track->license_note }}</div>
                         @endif
                     </flux:table.cell>
                     <flux:table.cell>{{ $track->videos_count }}</flux:table.cell>
@@ -190,4 +221,5 @@ new #[Title('Audio Library')] class extends Component {
             @endforelse
         </flux:table.rows>
     </flux:table>
+    </div>
 </section>
