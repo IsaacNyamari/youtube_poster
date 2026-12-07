@@ -248,7 +248,7 @@ new #[Title('YouTube settings')] class extends Component {
                 <flux:button type="submit" variant="primary" icon="key">{{ $this->configured ? __('Update credentials') : __('Save credentials') }}</flux:button>
 
                 @if ($this->configured)
-                    <flux:button type="button" variant="danger" wire:click="removeCredentials" wire:confirm="{{ __('Remove your Google credentials and disconnect your channel?') }}">{{ __('Remove') }}</flux:button>
+                    <flux:button type="button" variant="danger" x-on:click="$dispatch('confirm-action', { heading: {{ \Illuminate\Support\Js::from(__('Remove Google credentials')) }}, message: {{ \Illuminate\Support\Js::from(__('Remove your Google credentials and disconnect your channel?')) }}, label: {{ \Illuminate\Support\Js::from(__('Remove')) }}, run: () => $wire.removeCredentials() })">{{ __('Remove') }}</flux:button>
                 @endif
             </div>
         </form>
@@ -286,7 +286,7 @@ new #[Title('YouTube settings')] class extends Component {
                 <div class="flex flex-wrap gap-2">
                     <flux:button :href="route('youtube.connect')" icon="arrow-path">{{ __('Reconnect') }}</flux:button>
                     <flux:button wire:click="refreshChannel" icon="arrow-path-rounded-square">{{ __('Refresh info') }}</flux:button>
-                    <flux:button variant="danger" wire:click="disconnect" wire:confirm="{{ __('Disconnect this channel? Scheduled videos will not upload until you reconnect.') }}">{{ __('Disconnect') }}</flux:button>
+                    <flux:button variant="danger" x-on:click="$dispatch('confirm-action', { heading: {{ \Illuminate\Support\Js::from(__('Disconnect channel')) }}, message: {{ \Illuminate\Support\Js::from(__('Disconnect this channel? Scheduled videos will not upload until you reconnect.')) }}, label: {{ \Illuminate\Support\Js::from(__('Disconnect')) }}, run: () => $wire.disconnect() })">{{ __('Disconnect') }}</flux:button>
                 </div>
             @else
                 <flux:text>{{ __('No channel connected.') }}</flux:text>

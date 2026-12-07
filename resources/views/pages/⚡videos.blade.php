@@ -307,7 +307,7 @@ new #[Title('Videos')] class extends Component {
         <flux:button size="sm" variant="ghost" wire:click="selectPage">{{ __('Select page') }}</flux:button>
 
         @if ($this->totalVideos > 0)
-            <flux:button size="sm" variant="danger" icon="trash" wire:click="deleteAll" wire:confirm="{{ __('Delete :count unpublished videos and their files? Published videos are kept as records so a puzzle is never used twice. This cannot be undone.', ['count' => $this->totalVideos]) }}">
+            <flux:button size="sm" variant="danger" icon="trash" x-on:click="$dispatch('confirm-action', { heading: {{ \Illuminate\Support\Js::from(__('Delete all videos')) }}, message: {{ \Illuminate\Support\Js::from(__('Delete :count unpublished videos and their files? Published videos are kept as records so a puzzle is never used twice. This cannot be undone.', ['count' => $this->totalVideos])) }}, label: {{ \Illuminate\Support\Js::from(__('Delete all')) }}, run: () => $wire.deleteAll() })">
                 {{ __('Delete all') }} ({{ $this->totalVideos }})
             </flux:button>
         @endif
@@ -317,7 +317,7 @@ new #[Title('Videos')] class extends Component {
         <div class="flex flex-wrap items-center gap-3 rounded-lg bg-zinc-100 px-4 py-2 dark:bg-zinc-700">
             <flux:text class="font-medium">{{ __(':count selected', ['count' => count($selected)]) }}</flux:text>
             <flux:button size="sm" icon="calendar-days" wire:click="scheduleSelected">{{ __('Schedule in next free slots') }}</flux:button>
-            <flux:button size="sm" variant="danger" icon="trash" wire:click="deleteSelected" wire:confirm="{{ __('Delete the selected videos and their files?') }}">{{ __('Delete') }}</flux:button>
+            <flux:button size="sm" variant="danger" icon="trash" x-on:click="$dispatch('confirm-action', { heading: {{ \Illuminate\Support\Js::from(__('Delete selected videos')) }}, message: {{ \Illuminate\Support\Js::from(__('Delete the selected videos and their files?')) }}, label: {{ \Illuminate\Support\Js::from(__('Delete')) }}, run: () => $wire.deleteSelected() })">{{ __('Delete') }}</flux:button>
             <flux:button size="sm" variant="ghost" wire:click="clearSelection">{{ __('Clear') }}</flux:button>
         </div>
     @endif

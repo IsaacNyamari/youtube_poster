@@ -267,7 +267,7 @@ new #[Title('Publishing')] class extends Component {
 
         <div class="flex flex-wrap gap-2">
             <flux:button icon="calendar-days" wire:click="fillSchedule">{{ __('Fill schedule now') }}</flux:button>
-            <flux:button icon="arrows-right-left" wire:click="refitSchedule" wire:confirm="{{ __('Move every upcoming scheduled video onto the current posting times?') }}">{{ __('Re-fit schedule') }}</flux:button>
+            <flux:button icon="arrows-right-left" x-on:click="$dispatch('confirm-action', { heading: {{ \Illuminate\Support\Js::from(__('Re-fit schedule')) }}, message: {{ \Illuminate\Support\Js::from(__('Move every upcoming scheduled video onto the current posting times?')) }}, label: {{ \Illuminate\Support\Js::from(__('Re-fit schedule')) }}, danger: false, run: () => $wire.refitSchedule() })">{{ __('Re-fit schedule') }}</flux:button>
             <flux:button wire:click="togglePause" :icon="$this->paused ? 'play' : 'pause'" :variant="$this->paused ? 'danger' : 'filled'">
                 {{ $this->paused ? __('Resume publishing') : __('Pause publishing') }}
             </flux:button>
