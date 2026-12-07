@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\Video;
+use App\Services\Shorts\PuzzleTopics;
 use App\Services\Shorts\VideoGenerator;
 use App\Support\Tenant;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -16,7 +17,10 @@ class GenerateVideosJob implements ShouldQueue
 
     public int $timeout = 3600;
 
-    public function __construct(public int $count, public int $userId)
+    /**
+     * @param  list<string>  $topics  Videos are shared evenly between these topics.
+     */
+    public function __construct(public int $count, public int $userId, public array $topics = [PuzzleTopics::ODD_ONE_OUT])
     {
         $this->onQueue(config('shorts.queues.render'));
     }
@@ -35,7 +39,7 @@ class GenerateVideosJob implements ShouldQueue
             $allowed = max(0, (int) config('shorts.max_pending_renders_per_user') - $waiting);
 
             for ($i = 0; $i < min($this->count, $allowed); $i++) {
-                $video = $generator->createPending();
+                $video = $generator->createPending($this->topics[$i % count($this->topics)]);
 
                 RenderVideoJob::dispatch($video->id);
             }

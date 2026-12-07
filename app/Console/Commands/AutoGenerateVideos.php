@@ -11,6 +11,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Arr;
 
 #[Signature('shorts:auto-generate')]
 #[Description('Generate each connected user\'s configured number of new videos per day')]
@@ -51,7 +52,7 @@ class AutoGenerateVideos extends Command
             return 0;
         }
 
-        GenerateVideosJob::dispatch($remaining, $user->id);
+        GenerateVideosJob::dispatch($remaining, $user->id, Arr::shuffle((array) ShortsSettings::get('auto_topics')));
 
         ShortsSettings::set('auto_generate_log', [
             'date' => self::today(),
