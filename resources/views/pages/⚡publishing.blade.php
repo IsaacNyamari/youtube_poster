@@ -42,7 +42,7 @@ new #[Title('Publishing')] class extends Component {
         $this->validate([
             'postTimes' => 'required|string',
             'postEveryDays' => 'required|integer|in:1,2,3,7',
-            'daysAhead' => 'required|integer|min:1|max:60',
+            'daysAhead' => 'required|integer|min:1|max:'.PublishingSlots::MAX_DAYS_AHEAD,
             'timezone' => 'required|timezone',
             'generatePerDay' => 'required|integer|min:0|max:100',
         ]);
@@ -111,6 +111,20 @@ new #[Title('Publishing')] class extends Component {
             ->orderBy('scheduled_at')
             ->limit(30)
             ->get();
+    }
+
+    /**
+     * @return array{count: int, last: ?Video}
+     */
+    #[Computed]
+    public function scheduled(): array
+    {
+        $query = Video::query()->where('publish_status', Video::PUBLISH_SCHEDULED);
+
+        return [
+            'count' => (clone $query)->count(),
+            'last' => $query->latest('scheduled_at')->first(),
+        ];
     }
 
     #[Computed]
@@ -226,7 +240,7 @@ new #[Title('Publishing')] class extends Component {
                 <flux:select.option value="7">{{ __('Once a week') }}</flux:select.option>
             </flux:select>
 
-            <flux:input type="number" min="1" max="60" wire:model="daysAhead" :label="__('Schedule this many days ahead')" />
+            <flux:input type="number" min="1" :max="\App\Services\Shorts\PublishingSlots::MAX_DAYS_AHEAD" wire:model="daysAhead" :label="__('Schedule this many days ahead')" :description="__('Up to two years. 180 is about six months.')" />
 
             <flux:select wire:model="timezone" :label="__('Time zone')">
                 @foreach (timezone_identifiers_list() as $zone)
@@ -249,6 +263,10 @@ new #[Title('Publishing')] class extends Component {
                     <flux:heading>{{ __('Upcoming scheduled posts') }}</flux:heading>
                     <flux:text class="text-xs">{{ __(':n ready videos not yet scheduled', ['n' => $this->queue['unscheduled']]) }}</flux:text>
                 </div>
+
+                @if ($this->scheduled['last'])
+                    <flux:text class="mb-2 text-xs">{{ __(':n scheduled, the last one on :date.', ['n' => $this->scheduled['count'], 'date' => $this->scheduled['last']->scheduled_at->setTimezone($timezone)->format('M j, Y')]) }}</flux:text>
+                @endif
 
                 <div class="divide-y divide-zinc-200 dark:divide-zinc-700">
                     @forelse ($this->upcoming as $video)
