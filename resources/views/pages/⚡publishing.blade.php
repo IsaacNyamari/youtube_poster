@@ -313,13 +313,12 @@ new #[Title('Publishing')] class extends Component {
 
             <flux:input type="number" min="0" max="100" wire:model="generatePerDay" :label="__('Videos to generate per day')" :description="__('Created once a day. Already queued today: :n.', ['n' => \App\Console\Commands\AutoGenerateVideos::generatedToday()])" />
 
-            <flux:checkbox.group wire:model="autoTopics" :label="__('Topics for automatic videos')">
-                <div class="max-h-56 space-y-2 overflow-y-auto rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">
-                    @foreach (PuzzleTopics::all() as $key => $label)
-                        <flux:checkbox :value="$key" :label="__($label)" />
-                    @endforeach
-                </div>
-            </flux:checkbox.group>
+            <flux:heading size="sm">{{ __('Topics for automatic videos') }}</flux:heading>
+            <div class="max-h-56 space-y-2 overflow-y-auto rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">
+                @foreach (PuzzleTopics::all() as $key => $label)
+                    <flux:checkbox wire:model="autoTopics" :value="$key" :label="__($label)" />
+                @endforeach
+            </div>
             <flux:error name="autoTopics" />
 
             <flux:button type="submit" variant="primary">{{ __('Save') }}</flux:button>
@@ -338,13 +337,13 @@ new #[Title('Publishing')] class extends Component {
                     <flux:input type="number" min="1" max="90" wire:model="rescheduleEveryDays" :label="__('Every N days')" />
                 </div>
 
-                <flux:checkbox.group wire:model="rescheduleWeekdays" :label="__('Only on these days')">
-                    <div class="flex flex-wrap gap-x-4 gap-y-2">
-                        @foreach ([1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'] as $day => $name)
-                            <flux:checkbox value="{{ $day }}" :label="__($name)" />
-                        @endforeach
-                    </div>
-                </flux:checkbox.group>
+                <flux:heading size="sm">{{ __('Only on these days') }}</flux:heading>
+                <div class="flex flex-wrap gap-x-6 gap-y-2">
+                    @foreach ([1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'] as $day => $name)
+                        <div><flux:checkbox wire:model="rescheduleWeekdays" value="{{ $day }}" :label="__($name)" /></div>
+                    @endforeach
+                </div>
+                <flux:error name="rescheduleWeekdays" />
 
                 <flux:checkbox wire:model="rescheduleUnscheduled" :label="__('Also schedule ready videos that have no time yet')" />
 

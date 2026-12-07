@@ -10,6 +10,7 @@ use App\Services\Shorts\ShortsSettings;
 use App\Services\Shorts\VideoGenerator;
 use Carbon\CarbonImmutable;
 use Flux\Flux;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
@@ -30,7 +31,8 @@ new #[Title('Videos')] class extends Component {
     #[Url]
     public string $publishFilter = '';
 
-    public string $topic = '';
+    /** @var list<string> */
+    public array $topics = [];
 
     public int $generateCount = 10;
 
@@ -100,13 +102,15 @@ new #[Title('Videos')] class extends Component {
     {
         $this->validate(
             [
-                'topic' => ['required', Rule::in(PuzzleTopics::keys())],
+                'topics' => 'required|array|min:1',
+                'topics.*' => Rule::in(PuzzleTopics::keys()),
                 'generateCount' => 'required|integer|min:1|max:5000',
             ],
-            ['topic.required' => __('Choose a topic first.')],
+            ['topics.required' => __('Tick at least one topic first.')],
         );
 
-        GenerateVideosJob::dispatch($this->generateCount, Auth::id(), [$this->topic]);
+        // Shuffled so that a small batch does not always favour the topics listed first.
+        GenerateVideosJob::dispatch($this->generateCount, Auth::id(), Arr::shuffle($this->topics));
 
         Flux::toast(variant: 'success', text: __(':count videos queued for generation.', ['count' => $this->generateCount]));
     }
@@ -279,13 +283,9 @@ new #[Title('Videos')] class extends Component {
             <flux:heading size="xl">{{ __('Videos') }}</flux:heading>
             <flux:subheading>{{ __('Preview, regenerate, schedule and publish your generated puzzles.') }}</flux:subheading>
         </div>
-
-        <form wire:submit="generate" class="flex flex-wrap items-start gap-2">
-            @include('partials.topic-select')
-            <flux:input type="number" wire:model="generateCount" min="1" max="5000" class="w-28" :label="__('Bulk generate')" />
-            <flux:button type="submit" variant="primary" icon="sparkles" class="self-end">{{ __('Generate') }}</flux:button>
-        </form>
     </div>
+
+    @include('partials.generate-panel')
 
     <div class="flex flex-wrap items-center gap-3">
         <flux:input wire:model.live.debounce.400ms="search" icon="magnifying-glass" :placeholder="__('Search title, number or YouTube id')" class="max-w-xs" />

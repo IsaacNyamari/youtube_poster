@@ -28,22 +28,22 @@ test('every maths topic produces short questions with an answer', function (stri
     }
 })->with(array_keys(PuzzleTopics::MATH));
 
-test('a topic must be chosen before videos are generated', function (string $page) {
+test('at least one topic must be ticked before videos are generated', function (string $page) {
     Queue::fake();
     $this->actingAs(User::factory()->create());
 
     Livewire::test($page)
         ->call('generate')
-        ->assertHasErrors(['topic' => 'required']);
+        ->assertHasErrors(['topics' => 'required']);
 
     Queue::assertNothingPushed();
 
     Livewire::test($page)
-        ->set('topic', 'vectors')
+        ->set('topics', ['vectors', 'topology'])
         ->call('generate')
         ->assertHasNoErrors();
 
-    Queue::assertPushed(GenerateVideosJob::class, fn (GenerateVideosJob $job): bool => $job->topics === ['vectors']);
+    Queue::assertPushed(GenerateVideosJob::class, fn (GenerateVideosJob $job): bool => collect($job->topics)->sort()->values()->all() === ['topology', 'vectors']);
 })->with(['pages::dashboard', 'pages::videos']);
 
 test('maths videos store their question and keep their topic when regenerated', function () {
