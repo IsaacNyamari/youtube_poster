@@ -48,7 +48,12 @@
 }
 
 [data-flux-field]:not(ui-radio, ui-checkbox) {
-    @apply grid gap-2;
+    @apply grid grid-cols-1 gap-2;
+}
+
+/* The page column may shrink below its content, so wide content can never widen the whole page. */
+[data-flux-main] {
+    min-width: 0;
 }
 
 [data-flux-label] {

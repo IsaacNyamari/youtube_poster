@@ -257,15 +257,15 @@ new #[Title('YouTube settings')] class extends Component {
     </div>
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div class="space-y-4 rounded-xl border border-zinc-200 p-5 dark:border-zinc-700">
+        <div class="min-w-0 space-y-4 rounded-xl border border-zinc-200 p-5 dark:border-zinc-700">
             <flux:heading>{{ __('2. Channel connection') }}</flux:heading>
 
             @if ($this->connection)
                 <div class="flex items-center gap-4">
                     @if ($this->connection->channel_thumbnail)
-                        <img src="{{ $this->connection->channel_thumbnail }}" class="size-16 rounded-full" alt="" referrerpolicy="no-referrer">
+                        <img src="{{ $this->connection->channel_thumbnail }}" class="size-16 shrink-0 rounded-full" alt="" referrerpolicy="no-referrer">
                     @endif
-                    <div>
+                    <div class="min-w-0 flex-1 [overflow-wrap:anywhere]">
                         <div class="text-lg font-semibold">{{ $this->connection->channel_title }}</div>
                         <div class="text-sm text-zinc-500">{{ $this->connection->channel_handle }}</div>
                         <div class="text-sm text-zinc-500">
