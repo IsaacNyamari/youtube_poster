@@ -49,23 +49,62 @@ class MetadataGenerator
             'Drop your time in the comments and subscribe for daily puzzles!',
         ];
 
-        $tags = array_values(array_unique(array_merge(
-            config('shorts.default_tags'),
-            ShortsSettings::get('extra_tags', []) ?? [],
-        )));
+        $tags = $this->tags(config('shorts.default_tags'));
 
-        $hashtags = collect($tags)
+        return [
+            'title' => mb_substr(Arr::random($titles), 0, 100),
+            'description' => Arr::random($openers).' '.Arr::random($bodies).' '.Arr::random($calls)."\n\n".$this->hashtags($tags),
+            'tags' => $tags,
+        ];
+    }
+
+    /**
+     * Metadata for a maths question. The answer is never mentioned.
+     *
+     * @return array{title: string, description: string, tags: list<string>}
+     */
+    public function makeForTopic(string $topic): array
+    {
+        $label = PuzzleTopics::label($topic);
+        $percent = Arr::random([1, 2, 3, 5, 7, 9, 10]);
+
+        $titles = [
+            "Can You Solve This? {$label} Challenge",
+            "Only {$percent}% Can Solve This! {$label}",
+            "{$label} Brain Teaser - Beat the Clock!",
+            "Quick {$label} Test: What Is the Answer?",
+            "{$label}: Solve It Before Time Runs Out!",
+        ];
+
+        $tags = $this->tags(['Shorts', 'Math', 'MathPuzzle', 'BrainTeaser', 'MathChallenge', str_replace(' ', '', $label)]);
+
+        return [
+            'title' => mb_substr(Arr::random($titles), 0, 100),
+            'description' => "Test your {$label} skills! Solve it before the timer ends and comment your answer.\n\n".$this->hashtags($tags),
+            'tags' => $tags,
+        ];
+    }
+
+    /**
+     * @param  list<string>  $defaults
+     * @return list<string>
+     */
+    private function tags(array $defaults): array
+    {
+        return array_values(array_unique(array_merge($defaults, ShortsSettings::get('extra_tags', []) ?? [])));
+    }
+
+    /**
+     * @param  list<string>  $tags
+     */
+    private function hashtags(array $tags): string
+    {
+        return collect($tags)
             ->shuffle()
             ->take(5)
             ->prepend('Shorts')
             ->unique()
             ->map(fn (string $tag): string => '#'.str_replace(' ', '', $tag))
             ->implode(' ');
-
-        return [
-            'title' => mb_substr(Arr::random($titles), 0, 100),
-            'description' => Arr::random($openers).' '.Arr::random($bodies).' '.Arr::random($calls)."\n\n".$hashtags,
-            'tags' => $tags,
-        ];
     }
 }

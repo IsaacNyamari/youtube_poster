@@ -29,6 +29,7 @@ class ShortsSettings
             'auto_schedule' => true,
             'auto_generate' => true,
             'generate_per_day' => 5,
+            'auto_topics' => [PuzzleTopics::ODD_ONE_OUT],
             'post_times' => ['09:00', '12:00', '15:00', '18:00', '21:00'],
             'post_every_days' => 1,
             'days_ahead' => 3,

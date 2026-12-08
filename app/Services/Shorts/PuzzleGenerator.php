@@ -202,9 +202,11 @@ class PuzzleGenerator
     }
 
     /**
+     * Random look (font, colours, stripes, footer) shared by every kind of video.
+     *
      * @return array<string, mixed>
      */
-    private function makeStyle(): array
+    public function makeStyle(): array
     {
         $fontCount = max(1, count(ShortsFonts::available()));
         $paletteCount = count(config('shorts.palettes'));

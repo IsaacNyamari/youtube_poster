@@ -5,15 +5,21 @@ use App\Models\AudioTrack;
 use App\Models\Video;
 use App\Models\YoutubeConnection;
 use App\Services\Shorts\PublishingSlots;
+use App\Services\Shorts\PuzzleTopics;
 use App\Services\Shorts\ShortsSettings;
 use Flux\Flux;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
 new #[Title('Dashboard')] class extends Component {
+    /** @var list<string> */
+    public array $topics = [];
+
     public int $generateCount = 10;
 
     /**
@@ -73,9 +79,17 @@ new #[Title('Dashboard')] class extends Component {
 
     public function generate(): void
     {
-        $this->validate(['generateCount' => 'required|integer|min:1|max:5000']);
+        $this->validate(
+            [
+                'topics' => 'required|array|min:1',
+                'topics.*' => Rule::in(PuzzleTopics::keys()),
+                'generateCount' => 'required|integer|min:1|max:5000',
+            ],
+            ['topics.required' => __('Tick at least one topic first.')],
+        );
 
-        GenerateVideosJob::dispatch($this->generateCount, Auth::id());
+        // Shuffled so that a small batch does not always favour the topics listed first.
+        GenerateVideosJob::dispatch($this->generateCount, Auth::id(), Arr::shuffle($this->topics));
 
         Flux::toast(variant: 'success', text: __(':count videos queued for generation.', ['count' => $this->generateCount]));
     }
@@ -100,14 +114,10 @@ new #[Title('Dashboard')] class extends Component {
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
             <flux:heading size="xl">{{ __('Shorts Dashboard') }}</flux:heading>
-            <flux:subheading>{{ __('Generate number puzzles and publish them automatically.') }}</flux:subheading>
+            <flux:subheading>{{ __('Generate number and maths puzzles and publish them automatically.') }}</flux:subheading>
         </div>
 
         <div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-end">
-            <form wire:submit="generate" class="flex items-end gap-2">
-                <flux:input type="number" wire:model="generateCount" min="1" max="5000" class="w-full sm:w-28" :label="__('Videos')" />
-                <flux:button type="submit" variant="primary" icon="sparkles">{{ __('Generate') }}</flux:button>
-            </form>
             <div class="grid grid-cols-2 gap-2 sm:flex">
                 <flux:button wire:click="fillSchedule" icon="calendar-days" class="w-full sm:w-auto">{{ __('Fill schedule') }}</flux:button>
                 <flux:button wire:click="togglePause" :icon="$this->paused ? 'play' : 'pause'" :variant="$this->paused ? 'danger' : 'filled'" class="w-full sm:w-auto">
@@ -116,6 +126,8 @@ new #[Title('Dashboard')] class extends Component {
             </div>
         </div>
     </div>
+
+    @include('partials.generate-panel')
 
     @if ($this->stats['audio_active'] === 0)
         <flux:callout variant="warning" icon="exclamation-triangle" :heading="__('No active audio tracks')">
@@ -194,7 +206,7 @@ new #[Title('Dashboard')] class extends Component {
                         @endif
                         <div class="min-w-0 flex-1">
                             <div class="truncate text-sm font-medium">{{ $video->title }}</div>
-                            <div class="text-xs text-zinc-500">{{ $video->created_at->diffForHumans() }} · {{ __('Answer') }} {{ $video->odd_number }}</div>
+                            <div class="text-xs text-zinc-500">{{ $video->created_at->diffForHumans() }} · {{ __('Answer') }} {{ $video->answerText() }}</div>
                         </div>
                         <flux:badge size="sm" :color="match ($video->render_status) { 'ready' => 'green', 'failed' => 'red', default => 'amber' }">{{ $video->render_status }}</flux:badge>
                     </div>

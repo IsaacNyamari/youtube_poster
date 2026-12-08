@@ -53,9 +53,8 @@ class VideoRenderer
             $style = $video->style;
             $palette = config('shorts.palettes')[$style['palette'] % count(config('shorts.palettes'))];
             $font = ShortsFonts::resolve((int) $style['font']);
-            $layout = $this->layout($video);
 
-            $this->renderFrame($workDir, 'base', $this->baseGraph($video, $palette, $font, $layout), $paths['base']);
+            $this->renderFrame($workDir, 'base', $this->baseGraph($video, $palette, $font, $workDir), $paths['base']);
             $this->renderVideo($workDir, $paths, $palette, $font, $track);
 
             $this->ffmpeg->run(['-i', $paths['base'], '-vf', 'scale=540:960', '-frames:v', '1', '-q:v', '3', $paths['thumb']]);
@@ -109,14 +108,21 @@ class VideoRenderer
     }
 
     /**
+     * The still frame: the shared template (header, card, footer) with the puzzle inside the card.
+     *
      * @param  array<string, string>  $palette
-     * @param  array{cols: int, rows: int, cellW: float, cellH: float, fontSize: int}  $layout
      */
-    private function baseGraph(Video $video, array $palette, string $font, array $layout): string
+    private function baseGraph(Video $video, array $palette, string $font, string $workDir): string
     {
         $style = $video->style;
-        $instruction = config('shorts.instructions')[$style['instruction'] % count(config('shorts.instructions'))];
-        $hint = $style['show_hint'] ? 'FIND  '.$video->odd_number : 'Look closely!';
+
+        if ($video->isMath()) {
+            $instruction = $video->topicLabel();
+            $hint = 'SOLVE IT!';
+        } else {
+            $instruction = config('shorts.instructions')[$style['instruction'] % count(config('shorts.instructions'))];
+            $hint = $style['show_hint'] ? 'FIND  '.$video->odd_number : 'Look closely!';
+        }
 
         $filters = [
             'color=c=0x'.$palette['bg'].':s='.self::WIDTH.'x'.self::HEIGHT.':r=1',
@@ -135,14 +141,57 @@ class VideoRenderer
         $filters[] = $this->text($font, $hint, 110, $palette['accent'], '(w-text_w)/2', '195');
         $filters[] = $this->text($font, $style['footer'], 44, $palette['headerText'], '(w-text_w)/2', '1852');
 
+        array_push($filters, ...($video->isMath()
+            ? $this->question($video, $palette['text'], $workDir)
+            : $this->grid($video, $palette['text'], $font)));
+
+        return implode(",\n", $filters).'[out]';
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function grid(Video $video, string $color, string $font): array
+    {
+        $layout = $this->layout($video);
+        $cells = [];
+
         for ($row = 0; $row < $layout['rows']; $row++) {
             for ($col = 0; $col < $layout['cols']; $col++) {
                 $isAnswer = $row === $video->answer_row && $col === $video->answer_col;
-                $filters[] = $this->cellText($font, $isAnswer ? $video->odd_number : $video->base_number, $layout, $row, $col, $palette['text']);
+                $cells[] = $this->cellText($font, $isAnswer ? $video->odd_number : $video->base_number, $layout, $row, $col, $color);
             }
         }
 
-        return implode(",\n", $filters).'[out]';
+        return $cells;
+    }
+
+    /**
+     * The question lines, centred in the card. Text is read from files so symbols need no escaping,
+     * and one dependable font is used so that every maths symbol is available.
+     *
+     * @return list<string>
+     */
+    private function question(Video $video, string $color, string $workDir): array
+    {
+        $lines = explode("\n", (string) $video->question);
+        $longest = max(array_map('mb_strlen', $lines));
+        $size = (int) min(96, floor(900 / ($longest * 0.57)));
+        $lineHeight = (int) floor($size * 1.9);
+        $top = self::GRID_Y + (self::GRID_H - count($lines) * $lineHeight) / 2;
+        $font = Ffmpeg::escapePath(ShortsFonts::resolve(0));
+        $filters = [];
+
+        foreach ($lines as $index => $line) {
+            $path = $workDir.DIRECTORY_SEPARATOR."line-{$index}.txt";
+            File::put($path, $line);
+
+            $y = (int) round($top + $index * $lineHeight + $lineHeight / 2);
+            $filters[] = "drawtext=fontfile='{$font}':textfile='".Ffmpeg::escapePath($path)."':expansion=none"
+                .":fontsize={$size}:fontcolor=0x{$color}:x=(w-text_w)/2:y={$y}-text_h/2";
+        }
+
+        return $filters;
     }
 
     /**

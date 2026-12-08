@@ -2,9 +2,11 @@
 
 use App\Models\Video;
 use App\Services\Shorts\PublishingSlots;
+use App\Services\Shorts\PuzzleTopics;
 use App\Services\Shorts\ShortsSettings;
 use Flux\Flux;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -24,6 +26,20 @@ new #[Title('Publishing')] class extends Component {
 
     public int $generatePerDay = 6;
 
+    /** @var list<string> */
+    public array $autoTopics = [];
+
+    public string $rescheduleFrom = '';
+
+    public string $rescheduleTimes = '';
+
+    public int $rescheduleEveryDays = 1;
+
+    /** @var list<string> */
+    public array $rescheduleWeekdays = ['1', '2', '3', '4', '5', '6', '7'];
+
+    public bool $rescheduleUnscheduled = false;
+
     public function mount(): void
     {
         $settings = ShortsSettings::all();
@@ -35,6 +51,9 @@ new #[Title('Publishing')] class extends Component {
         $this->autoSchedule = (bool) $settings['auto_schedule'];
         $this->autoGenerate = (bool) $settings['auto_generate'];
         $this->generatePerDay = (int) $settings['generate_per_day'];
+        $this->autoTopics = array_values((array) $settings['auto_topics']);
+        $this->rescheduleFrom = now($this->timezone)->addDay()->toDateString();
+        $this->rescheduleTimes = $this->postTimes;
     }
 
     public function save(PublishingSlots $slots): void
@@ -45,7 +64,9 @@ new #[Title('Publishing')] class extends Component {
             'daysAhead' => 'required|integer|min:1|max:'.PublishingSlots::MAX_DAYS_AHEAD,
             'timezone' => 'required|timezone',
             'generatePerDay' => 'required|integer|min:0|max:100',
-        ]);
+            'autoTopics' => 'required|array|min:1',
+            'autoTopics.*' => Rule::in(PuzzleTopics::keys()),
+        ], ['autoTopics.required' => __('Choose at least one topic.')]);
 
         $times = $slots->normalizeTimes(explode(',', $this->postTimes));
 
@@ -66,6 +87,7 @@ new #[Title('Publishing')] class extends Component {
         ShortsSettings::set('auto_schedule', $this->autoSchedule);
         ShortsSettings::set('auto_generate', $this->autoGenerate);
         ShortsSettings::set('generate_per_day', $this->generatePerDay);
+        ShortsSettings::set('auto_topics', array_values($this->autoTopics));
 
         $this->postTimes = implode(', ', $times);
 
@@ -78,6 +100,43 @@ new #[Title('Publishing')] class extends Component {
         }
 
         Flux::toast(variant: 'success', text: __('Publishing preferences saved.'));
+    }
+
+    public function reschedule(PublishingSlots $slots): void
+    {
+        $this->validate([
+            'rescheduleFrom' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.now()->addDays(PublishingSlots::MAX_DAYS_AHEAD)->toDateString()],
+            'rescheduleTimes' => 'required|string',
+            'rescheduleEveryDays' => 'required|integer|min:1|max:90',
+            'rescheduleWeekdays' => 'required|array|min:1',
+            'rescheduleWeekdays.*' => 'integer|between:1,7',
+        ]);
+
+        $times = $slots->normalizeTimes(explode(',', $this->rescheduleTimes));
+
+        if ($times === []) {
+            $this->addError('rescheduleTimes', __('Enter at least one valid time such as 09:00, 15:30.'));
+
+            return;
+        }
+
+        try {
+            $count = $slots->reschedule(
+                $this->rescheduleFrom,
+                $times,
+                $this->rescheduleEveryDays,
+                array_map('intval', $this->rescheduleWeekdays),
+                $this->rescheduleUnscheduled,
+            );
+        } catch (\RuntimeException $e) {
+            $this->addError('rescheduleTimes', $e->getMessage());
+
+            return;
+        }
+
+        unset($this->upcoming, $this->scheduled, $this->queue);
+
+        Flux::toast(variant: 'success', text: __(':count videos rescheduled.', ['count' => $count]));
     }
 
     public function refitSchedule(PublishingSlots $slots): void
@@ -208,7 +267,7 @@ new #[Title('Publishing')] class extends Component {
 
         <div class="flex flex-wrap gap-2">
             <flux:button icon="calendar-days" wire:click="fillSchedule">{{ __('Fill schedule now') }}</flux:button>
-            <flux:button icon="arrows-right-left" wire:click="refitSchedule" wire:confirm="{{ __('Move every upcoming scheduled video onto the current posting times?') }}">{{ __('Re-fit schedule') }}</flux:button>
+            <flux:button icon="arrows-right-left" x-on:click="$dispatch('confirm-action', { heading: {{ \Illuminate\Support\Js::from(__('Re-fit schedule')) }}, message: {{ \Illuminate\Support\Js::from(__('Move every upcoming scheduled video onto the current posting times?')) }}, label: {{ \Illuminate\Support\Js::from(__('Re-fit schedule')) }}, danger: false, run: () => $wire.refitSchedule() })">{{ __('Re-fit schedule') }}</flux:button>
             <flux:button wire:click="togglePause" :icon="$this->paused ? 'play' : 'pause'" :variant="$this->paused ? 'danger' : 'filled'">
                 {{ $this->paused ? __('Resume publishing') : __('Pause publishing') }}
             </flux:button>
@@ -254,10 +313,43 @@ new #[Title('Publishing')] class extends Component {
 
             <flux:input type="number" min="0" max="100" wire:model="generatePerDay" :label="__('Videos to generate per day')" :description="__('Created once a day. Already queued today: :n.', ['n' => \App\Console\Commands\AutoGenerateVideos::generatedToday()])" />
 
+            <flux:heading size="sm">{{ __('Topics for automatic videos') }}</flux:heading>
+            <div class="max-h-56 space-y-2 overflow-y-auto rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">
+                @foreach (PuzzleTopics::all() as $key => $label)
+                    <flux:checkbox wire:model="autoTopics" :value="$key" :label="__($label)" />
+                @endforeach
+            </div>
+            <flux:error name="autoTopics" />
+
             <flux:button type="submit" variant="primary">{{ __('Save') }}</flux:button>
         </form>
 
         <div class="min-w-0 space-y-6 lg:col-span-2">
+            <form wire:submit="reschedule" class="space-y-4 rounded-xl border border-zinc-200 p-5 dark:border-zinc-700">
+                <div>
+                    <flux:heading>{{ __('Reschedule your way') }}</flux:heading>
+                    <flux:text class="mt-1 text-xs">{{ __('Moves all upcoming videos onto this pattern, keeping their order. Your saved posting times do not change.') }}</flux:text>
+                </div>
+
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <flux:input type="date" wire:model="rescheduleFrom" :label="__('Starting on')" />
+                    <flux:input wire:model="rescheduleTimes" :label="__('Times (comma separated)')" placeholder="09:00, 18:30" />
+                    <flux:input type="number" min="1" max="90" wire:model="rescheduleEveryDays" :label="__('Every N days')" />
+                </div>
+
+                <flux:heading size="sm">{{ __('Only on these days') }}</flux:heading>
+                <div class="flex flex-wrap gap-x-6 gap-y-2">
+                    @foreach ([1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'] as $day => $name)
+                        <div><flux:checkbox wire:model="rescheduleWeekdays" value="{{ $day }}" :label="__($name)" /></div>
+                    @endforeach
+                </div>
+                <flux:error name="rescheduleWeekdays" />
+
+                <flux:checkbox wire:model="rescheduleUnscheduled" :label="__('Also schedule ready videos that have no time yet')" />
+
+                <flux:button type="submit" variant="primary" icon="calendar-days">{{ __('Reschedule') }}</flux:button>
+            </form>
+
             <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-700">
                 <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <flux:heading>{{ __('Upcoming scheduled posts') }}</flux:heading>

@@ -5,11 +5,14 @@ use App\Jobs\RenderVideoJob;
 use App\Models\AudioTrack;
 use App\Models\Video;
 use App\Services\Shorts\PublishingSlots;
+use App\Services\Shorts\PuzzleTopics;
 use App\Services\Shorts\ShortsSettings;
 use App\Services\Shorts\VideoGenerator;
 use Carbon\CarbonImmutable;
 use Flux\Flux;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -27,6 +30,9 @@ new #[Title('Videos')] class extends Component {
 
     #[Url]
     public string $publishFilter = '';
+
+    /** @var list<string> */
+    public array $topics = [];
 
     public int $generateCount = 10;
 
@@ -64,6 +70,8 @@ new #[Title('Videos')] class extends Component {
                 $query->where(fn ($q) => $q->where('title', 'like', $term)
                     ->orWhere('odd_number', 'like', $term)
                     ->orWhere('base_number', 'like', $term)
+                    ->orWhere('question', 'like', $term)
+                    ->orWhere('answer', 'like', $term)
                     ->orWhere('youtube_video_id', 'like', $term));
             })
             ->when($this->renderFilter !== '', fn ($query) => $query->where('render_status', $this->renderFilter))
@@ -92,9 +100,17 @@ new #[Title('Videos')] class extends Component {
 
     public function generate(): void
     {
-        $this->validate(['generateCount' => 'required|integer|min:1|max:5000']);
+        $this->validate(
+            [
+                'topics' => 'required|array|min:1',
+                'topics.*' => Rule::in(PuzzleTopics::keys()),
+                'generateCount' => 'required|integer|min:1|max:5000',
+            ],
+            ['topics.required' => __('Tick at least one topic first.')],
+        );
 
-        GenerateVideosJob::dispatch($this->generateCount, Auth::id());
+        // Shuffled so that a small batch does not always favour the topics listed first.
+        GenerateVideosJob::dispatch($this->generateCount, Auth::id(), Arr::shuffle($this->topics));
 
         Flux::toast(variant: 'success', text: __(':count videos queued for generation.', ['count' => $this->generateCount]));
     }
@@ -267,12 +283,9 @@ new #[Title('Videos')] class extends Component {
             <flux:heading size="xl">{{ __('Videos') }}</flux:heading>
             <flux:subheading>{{ __('Preview, regenerate, schedule and publish your generated puzzles.') }}</flux:subheading>
         </div>
-
-        <form wire:submit="generate" class="flex items-end gap-2">
-            <flux:input type="number" wire:model="generateCount" min="1" max="5000" class="w-28" :label="__('Bulk generate')" />
-            <flux:button type="submit" variant="primary" icon="sparkles">{{ __('Generate') }}</flux:button>
-        </form>
     </div>
+
+    @include('partials.generate-panel')
 
     <div class="flex flex-wrap items-center gap-3">
         <flux:input wire:model.live.debounce.400ms="search" icon="magnifying-glass" :placeholder="__('Search title, number or YouTube id')" class="max-w-xs" />
@@ -294,7 +307,7 @@ new #[Title('Videos')] class extends Component {
         <flux:button size="sm" variant="ghost" wire:click="selectPage">{{ __('Select page') }}</flux:button>
 
         @if ($this->totalVideos > 0)
-            <flux:button size="sm" variant="danger" icon="trash" wire:click="deleteAll" wire:confirm="{{ __('Delete :count unpublished videos and their files? Published videos are kept as records so a puzzle is never used twice. This cannot be undone.', ['count' => $this->totalVideos]) }}">
+            <flux:button size="sm" variant="danger" icon="trash" x-on:click="$dispatch('confirm-action', { heading: {{ \Illuminate\Support\Js::from(__('Delete all videos')) }}, message: {{ \Illuminate\Support\Js::from(__('Delete :count unpublished videos and their files? Published videos are kept as records so a puzzle is never used twice. This cannot be undone.', ['count' => $this->totalVideos])) }}, label: {{ \Illuminate\Support\Js::from(__('Delete all')) }}, run: () => $wire.deleteAll() })">
                 {{ __('Delete all') }} ({{ $this->totalVideos }})
             </flux:button>
         @endif
@@ -304,7 +317,7 @@ new #[Title('Videos')] class extends Component {
         <div class="flex flex-wrap items-center gap-3 rounded-lg bg-zinc-100 px-4 py-2 dark:bg-zinc-700">
             <flux:text class="font-medium">{{ __(':count selected', ['count' => count($selected)]) }}</flux:text>
             <flux:button size="sm" icon="calendar-days" wire:click="scheduleSelected">{{ __('Schedule in next free slots') }}</flux:button>
-            <flux:button size="sm" variant="danger" icon="trash" wire:click="deleteSelected" wire:confirm="{{ __('Delete the selected videos and their files?') }}">{{ __('Delete') }}</flux:button>
+            <flux:button size="sm" variant="danger" icon="trash" x-on:click="$dispatch('confirm-action', { heading: {{ \Illuminate\Support\Js::from(__('Delete selected videos')) }}, message: {{ \Illuminate\Support\Js::from(__('Delete the selected videos and their files?')) }}, label: {{ \Illuminate\Support\Js::from(__('Delete')) }}, run: () => $wire.deleteSelected() })">{{ __('Delete') }}</flux:button>
             <flux:button size="sm" variant="ghost" wire:click="clearSelection">{{ __('Clear') }}</flux:button>
         </div>
     @endif
@@ -359,8 +372,8 @@ new #[Title('Videos')] class extends Component {
                     </flux:table.cell>
 
                     <flux:table.cell>
-                        <span class="font-mono font-semibold">{{ $video->odd_number }}</span>
-                        <div class="text-xs text-zinc-500">{{ __('among') }} {{ $video->base_number }}</div>
+                        <span class="font-mono font-semibold">{{ $video->answerText() }}</span>
+                        <div class="max-w-48 whitespace-normal text-xs text-zinc-500">{{ $video->puzzleSummary() }}</div>
                     </flux:table.cell>
 
                     <flux:table.cell>
@@ -368,7 +381,7 @@ new #[Title('Videos')] class extends Component {
                     </flux:table.cell>
 
                     <flux:table.cell>
-                        <span class="text-sm">{{ $video->created_at->format($video->scheduled_at->isCurrentYear() ? 'M j, H:i' : 'M j Y, H:i') }}</span>
+                        <span class="text-sm">{{ $video->created_at->format($video->created_at->isCurrentYear() ? 'M j, H:i' : 'M j Y, H:i') }}</span>
                     </flux:table.cell>
 
                     <flux:table.cell>
@@ -425,8 +438,8 @@ new #[Title('Videos')] class extends Component {
                     <div class="min-w-0 flex-1 [overflow-wrap:anywhere]">
                         <div class="text-sm font-medium leading-snug">{{ $video->title }}</div>
                         <div class="mt-1 text-xs text-zinc-500">
-                            {{ __('Answer') }}: <span class="font-mono font-semibold text-zinc-900 dark:text-zinc-100">{{ $video->odd_number }}</span>
-                            ({{ __('among') }} {{ $video->base_number }})
+                            {{ __('Answer') }}: <span class="font-mono font-semibold text-zinc-900 dark:text-zinc-100">{{ $video->answerText() }}</span>
+                            ({{ $video->puzzleSummary() }})
                         </div>
                     </div>
 
@@ -442,7 +455,7 @@ new #[Title('Videos')] class extends Component {
 
                 <div class="mt-2 space-y-1 text-xs text-zinc-500 [overflow-wrap:anywhere]">
                     <div>{{ __('Audio') }}: {{ $video->audioTrack?->title ?? '—' }}</div>
-                    <div>{{ __('Generated') }}: {{ $video->created_at->format($video->scheduled_at->isCurrentYear() ? 'M j, H:i' : 'M j Y, H:i') }}</div>
+                    <div>{{ __('Generated') }}: {{ $video->created_at->format($video->created_at->isCurrentYear() ? 'M j, H:i' : 'M j Y, H:i') }}</div>
                     @if ($video->scheduled_at)
                         <div>{{ __('Scheduled') }}: {{ $video->scheduled_at->setTimezone($this->timezone)->format($video->scheduled_at->isCurrentYear() ? 'M j, H:i' : 'M j Y, H:i') }}</div>
                     @endif
@@ -472,8 +485,8 @@ new #[Title('Videos')] class extends Component {
                 <video controls autoplay playsinline class="mx-auto max-h-[70vh] rounded-lg bg-black" poster="{{ route('media.thumbnail', $this->previewVideo) }}" src="{{ route('media.video', $this->previewVideo) }}"></video>
 
                 <div class="text-sm text-zinc-500">
-                    {{ __('Answer') }}: <strong>{{ $this->previewVideo->odd_number }}</strong>
-                    ({{ __('row :r, column :c', ['r' => $this->previewVideo->answer_row + 1, 'c' => $this->previewVideo->answer_col + 1]) }})
+                    {{ __('Answer') }}: <strong>{{ $this->previewVideo->answerText() }}</strong>
+                    ({{ $this->previewVideo->isMath() ? $this->previewVideo->puzzleSummary() : __('row :r, column :c', ['r' => $this->previewVideo->answer_row + 1, 'c' => $this->previewVideo->answer_col + 1]) }})
                     · {{ __('Audio') }}: {{ $this->previewVideo->audioTrack?->title ?? __('none') }}
                 </div>
             </div>

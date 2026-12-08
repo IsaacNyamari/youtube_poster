@@ -9,7 +9,7 @@ Watch on YouTube
 
 - **Link:** {{ $url }}
 - **Standard link:** {{ $watchUrl }}
-- **Puzzle answer:** {{ $video->odd_number }} (among {{ $video->base_number }})
+- **Puzzle answer:** {{ $video->answerText() }} ({{ $video->puzzleSummary() }})
 - **{{ $scheduledOnYouTube ? 'Goes public' : 'Published' }}:** {{ $when }}
 @if ($video->audioTrack)
 - **Audio:** {{ $video->audioTrack->title }}

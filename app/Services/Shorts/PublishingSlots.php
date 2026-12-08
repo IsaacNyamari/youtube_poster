@@ -219,6 +219,87 @@ class PublishingSlots
     }
 
     /**
+     * Move upcoming videos onto a one-off pattern chosen by the user, keeping their order.
+     * Nothing changes unless every video fits. Videos that are due or uploading are left alone.
+     *
+     * @param  list<string>  $times  Times of day, such as "09:00".
+     * @param  list<int>  $weekdays  ISO weekdays, 1 (Monday) to 7 (Sunday).
+     */
+    public function reschedule(string $startDate, array $times, int $everyDays, array $weekdays, bool $includeUnscheduled = false): int
+    {
+        $start = CarbonImmutable::parse($startDate, (string) ShortsSettings::get('timezone'))->startOfDay();
+        $times = $this->normalizeTimes($times);
+
+        return DB::transaction(function () use ($start, $times, $everyDays, $weekdays, $includeUnscheduled): int {
+            $videos = Video::query()
+                ->where('publish_status', Video::PUBLISH_SCHEDULED)
+                ->where('scheduled_at', '>', now()->addMinute())
+                ->orderBy('scheduled_at')
+                ->get();
+
+            if ($includeUnscheduled) {
+                $videos = $videos->concat(Video::query()->ready()->where('publish_status', Video::PUBLISH_PENDING)->orderBy('id')->get());
+            }
+
+            Video::query()->whereKey($videos->modelKeys())->update(['scheduled_at' => null]);
+
+            $taken = Video::query()->whereNotNull('scheduled_at')->pluck('scheduled_at')
+                ->map(fn ($at): int => $at->getTimestamp())
+                ->flip();
+
+            $slots = $this->patternSlots($start, $times, max(1, $everyDays), $weekdays);
+
+            foreach ($videos as $video) {
+                while ($slots->valid() && isset($taken[$slots->current()->getTimestamp()])) {
+                    $slots->next();
+                }
+
+                if (! $slots->valid()) {
+                    throw new RuntimeException('This pattern does not have enough time slots within two years. Add more times or days.');
+                }
+
+                Video::query()->whereKey($video->id)->update([
+                    'publish_status' => Video::PUBLISH_SCHEDULED,
+                    'scheduled_at' => $slots->current(),
+                    'publish_error' => null,
+                ]);
+
+                $slots->next();
+            }
+
+            return $videos->count();
+        });
+    }
+
+    /**
+     * Future slots (UTC) of a pattern, counting "every N days" from its start date.
+     *
+     * @param  list<string>  $times
+     * @param  list<int>  $weekdays
+     * @return \Generator<int, CarbonImmutable>
+     */
+    private function patternSlots(CarbonImmutable $start, array $times, int $everyDays, array $weekdays): \Generator
+    {
+        $earliest = now()->addMinutes(2);
+        $latest = now()->addDays(self::MAX_DAYS_AHEAD);
+
+        for ($day = $start, $i = 0; $day->lte($latest); $day = $day->addDay(), $i++) {
+            if ($i % $everyDays !== 0 || ! in_array($day->dayOfWeekIso, $weekdays, true)) {
+                continue;
+            }
+
+            foreach ($times as $time) {
+                [$hour, $minute] = array_map('intval', explode(':', $time));
+                $slot = $day->setTime($hour, $minute)->utc();
+
+                if ($slot->gte($earliest)) {
+                    yield $slot;
+                }
+            }
+        }
+    }
+
+    /**
      * Fill the free slots within the configured horizon with unscheduled videos.
      */
     public function autoFill(): int

@@ -134,7 +134,7 @@ new #[Title('Audio Library')] class extends Component {
         <flux:heading size="lg">{{ __('Tracks') }} ({{ $this->tracks->count() }})</flux:heading>
 
         @if ($this->tracks->isNotEmpty())
-            <flux:button variant="danger" size="sm" icon="trash" wire:click="deleteAll" wire:confirm="{{ __('Delete ALL :count audio tracks and their files? Videos already rendered keep their audio. This cannot be undone.', ['count' => $this->tracks->count()]) }}">
+            <flux:button variant="danger" size="sm" icon="trash" x-on:click="$dispatch('confirm-action', { heading: {{ \Illuminate\Support\Js::from(__('Delete all audio tracks')) }}, message: {{ \Illuminate\Support\Js::from(__('Delete ALL :count audio tracks and their files? Videos already rendered keep their audio. This cannot be undone.', ['count' => $this->tracks->count()])) }}, label: {{ \Illuminate\Support\Js::from(__('Delete all')) }}, run: () => $wire.deleteAll() })">
                 {{ __('Delete all') }}
             </flux:button>
         @endif
@@ -162,7 +162,7 @@ new #[Title('Audio Library')] class extends Component {
 
                 <div class="flex flex-wrap gap-2">
                     <flux:button size="sm" wire:click="toggleActive({{ $track->id }})">{{ $track->is_active ? __('Deactivate') : __('Activate') }}</flux:button>
-                    <flux:button size="sm" variant="ghost" icon="trash" wire:click="delete({{ $track->id }})" wire:confirm="{{ __('Delete this track? Existing videos keep their rendered audio.') }}">{{ __('Delete') }}</flux:button>
+                    <flux:button size="sm" variant="ghost" icon="trash" x-on:click="$dispatch('confirm-action', { heading: {{ \Illuminate\Support\Js::from(__('Delete track')) }}, message: {{ \Illuminate\Support\Js::from(__('Delete this track? Existing videos keep their rendered audio.')) }}, label: {{ \Illuminate\Support\Js::from(__('Delete')) }}, run: () => $wire.delete({{ $track->id }}) })">{{ __('Delete') }}</flux:button>
                 </div>
             </div>
         @empty
@@ -208,7 +208,7 @@ new #[Title('Audio Library')] class extends Component {
                     <flux:table.cell>
                         <div class="flex gap-1">
                             <flux:button size="sm" variant="ghost" wire:click="toggleActive({{ $track->id }})">{{ $track->is_active ? __('Deactivate') : __('Activate') }}</flux:button>
-                            <flux:button size="sm" variant="ghost" icon="trash" wire:click="delete({{ $track->id }})" wire:confirm="{{ __('Delete this track? Existing videos keep their rendered audio.') }}" />
+                            <flux:button size="sm" variant="ghost" icon="trash" x-on:click="$dispatch('confirm-action', { heading: {{ \Illuminate\Support\Js::from(__('Delete track')) }}, message: {{ \Illuminate\Support\Js::from(__('Delete this track? Existing videos keep their rendered audio.')) }}, label: {{ \Illuminate\Support\Js::from(__('Delete')) }}, run: () => $wire.delete({{ $track->id }}) })" />
                         </div>
                     </flux:table.cell>
                 </flux:table.row>

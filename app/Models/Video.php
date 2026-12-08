@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
+use App\Services\Shorts\PuzzleTopics;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,7 +13,7 @@ use Illuminate\Support\Facades\Storage;
 
 #[Fillable([
     'user_id',
-    'title', 'description', 'tags', 'puzzle_hash', 'pattern', 'base_number', 'odd_number',
+    'title', 'description', 'tags', 'puzzle_hash', 'topic', 'question', 'answer', 'pattern', 'base_number', 'odd_number',
     'grid_rows', 'grid_cols', 'answer_row', 'answer_col', 'style', 'audio_track_id',
     'file_path', 'thumbnail_path', 'duration', 'file_size', 'render_status', 'render_error',
     'publish_status', 'scheduled_at', 'published_at', 'youtube_video_id',
@@ -41,6 +42,11 @@ class Video extends Model
     public const PUBLISH_FAILED = 'failed';
 
     /**
+     * @var array<string, string>
+     */
+    protected $attributes = ['topic' => PuzzleTopics::ODD_ONE_OUT];
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
@@ -62,6 +68,31 @@ class Video extends Model
     public function scopeReady(Builder $query): Builder
     {
         return $query->where('render_status', self::RENDER_READY);
+    }
+
+    public function isMath(): bool
+    {
+        return $this->topic !== PuzzleTopics::ODD_ONE_OUT;
+    }
+
+    public function topicLabel(): string
+    {
+        return PuzzleTopics::label($this->topic);
+    }
+
+    public function answerText(): string
+    {
+        return (string) ($this->isMath() ? $this->answer : $this->odd_number);
+    }
+
+    /**
+     * What the answer belongs to, for lists: the question, or the number it hides among.
+     */
+    public function puzzleSummary(): string
+    {
+        return $this->isMath()
+            ? $this->topicLabel().': '.str_replace("\n", ' ', (string) $this->question)
+            : __('among').' '.$this->base_number;
     }
 
     public function isReady(): bool

@@ -11,17 +11,18 @@ class VideoGenerator
     public function __construct(
         private PuzzleGenerator $puzzles,
         private MetadataGenerator $metadata,
+        private MathQuestionGenerator $questions,
         private AudioSelector $audio,
     ) {}
 
     /**
      * Create a pending video record with a puzzle configuration nobody has used before.
      */
-    public function createPending(): Video
+    public function createPending(string $topic = PuzzleTopics::ODD_ONE_OUT): Video
     {
         for ($attempt = 0; $attempt < 50; $attempt++) {
             try {
-                return Video::create($this->attributes());
+                return Video::create($this->attributes($topic));
             } catch (UniqueConstraintViolationException) {
                 continue;
             }
@@ -31,7 +32,7 @@ class VideoGenerator
     }
 
     /**
-     * Replace the puzzle of an existing, unpublished video with a brand new one and reset its render.
+     * Replace the puzzle of an existing, unpublished video with a new one on the same topic and reset its render.
      */
     public function reroll(Video $video): Video
     {
@@ -44,7 +45,7 @@ class VideoGenerator
 
         for ($attempt = 0; $attempt < 50; $attempt++) {
             try {
-                $video->update($this->attributes() + [
+                $video->update($this->attributes($video->topic) + [
                     'audio_track_id' => null,
                     'file_path' => null,
                     'thumbnail_path' => null,
@@ -68,8 +69,12 @@ class VideoGenerator
     /**
      * @return array<string, mixed>
      */
-    private function attributes(): array
+    private function attributes(string $topic): array
     {
+        if ($topic !== PuzzleTopics::ODD_ONE_OUT) {
+            return $this->mathAttributes($topic);
+        }
+
         $puzzle = $this->puzzles->make();
         $meta = $this->metadata->make($puzzle['base'], $puzzle['odd']);
 
@@ -78,6 +83,7 @@ class VideoGenerator
             'description' => $meta['description'],
             'tags' => $meta['tags'],
             'puzzle_hash' => $puzzle['hash'],
+            'topic' => $topic,
             'pattern' => $puzzle['pattern'],
             'base_number' => $puzzle['base'],
             'odd_number' => $puzzle['odd'],
@@ -86,6 +92,35 @@ class VideoGenerator
             'answer_row' => $puzzle['answer_row'],
             'answer_col' => $puzzle['answer_col'],
             'style' => $puzzle['style'],
+            'render_status' => Video::RENDER_PENDING,
+            'render_error' => null,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function mathAttributes(string $topic): array
+    {
+        $question = $this->questions->make($topic);
+        $meta = $this->metadata->makeForTopic($topic);
+
+        return [
+            'title' => $meta['title'],
+            'description' => $meta['description'],
+            'tags' => $meta['tags'],
+            'puzzle_hash' => $question['hash'],
+            'topic' => $topic,
+            'question' => $question['question'],
+            'answer' => $question['answer'],
+            'pattern' => 'math',
+            'base_number' => null,
+            'odd_number' => null,
+            'grid_rows' => null,
+            'grid_cols' => null,
+            'answer_row' => null,
+            'answer_col' => null,
+            'style' => $this->puzzles->makeStyle(),
             'render_status' => Video::RENDER_PENDING,
             'render_error' => null,
         ];

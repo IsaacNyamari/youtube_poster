@@ -24,11 +24,11 @@
         @endif
 
         @if (! in_array($video->publish_status, ['published', 'publishing']))
-            <flux:menu.item icon="sparkles" wire:click="regenerate({{ $video->id }})" wire:confirm="{{ __('Replace this video with a brand new puzzle?') }}">{{ __('Regenerate') }}</flux:menu.item>
+            <flux:menu.item icon="sparkles" x-on:click="$dispatch('confirm-action', { heading: {{ \Illuminate\Support\Js::from(__('Regenerate video')) }}, message: {{ \Illuminate\Support\Js::from(__('Replace this video with a brand new puzzle?')) }}, label: {{ \Illuminate\Support\Js::from(__('Regenerate')) }}, danger: false, run: () => $wire.regenerate({{ $video->id }}) })">{{ __('Regenerate') }}</flux:menu.item>
         @endif
 
         <flux:menu.separator />
 
-        <flux:menu.item icon="trash" variant="danger" wire:click="delete({{ $video->id }})" wire:confirm="{{ __('Delete this video and its files?') }}">{{ __('Delete') }}</flux:menu.item>
+        <flux:menu.item icon="trash" variant="danger" x-on:click="$dispatch('confirm-action', { heading: {{ \Illuminate\Support\Js::from(__('Delete video')) }}, message: {{ \Illuminate\Support\Js::from(__('Delete this video and its files?')) }}, label: {{ \Illuminate\Support\Js::from(__('Delete')) }}, run: () => $wire.delete({{ $video->id }}) })">{{ __('Delete') }}</flux:menu.item>
     </flux:menu>
 </flux:dropdown>
