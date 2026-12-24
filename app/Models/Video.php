@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
+use App\Services\Shorts\Module;
 use App\Services\Shorts\PuzzleTopics;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -71,6 +72,15 @@ class Video extends Model
     public function scopeReady(Builder $query): Builder
     {
         return $query->where('render_status', self::RENDER_READY);
+    }
+
+    /**
+     * @param  Builder<Video>  $query
+     * @return Builder<Video>
+     */
+    public function scopeForModule(Builder $query, string $module): Builder
+    {
+        return $query->whereIn('topic', Module::topics($module));
     }
 
     public function isMath(): bool

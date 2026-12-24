@@ -10,15 +10,7 @@
                 <flux:sidebar.collapse class="lg:hidden" />
             </flux:sidebar.header>
 
-            @php
-                // The module being worked in. Shared pages keep showing the one visited last.
-                $module = match (true) {
-                    request()->routeIs('maths.*') => 'maths',
-                    request()->routeIs('bible.*') => 'bible',
-                    default => session('module'),
-                };
-                session(['module' => $module]);
-            @endphp
+            @php($module = \App\Services\Shorts\Module::current())
 
             <flux:sidebar.nav>
                 <flux:sidebar.group :heading="__('Platform')" class="grid">
@@ -30,7 +22,7 @@
                     </flux:sidebar.item>
                 </flux:sidebar.group>
 
-                @if ($module !== 'bible')
+                @if ($module === 'maths')
                     <flux:sidebar.group :heading="__('Maths')" class="grid">
                         <flux:sidebar.item icon="calculator" :href="route('maths.index')" :current="request()->routeIs('maths.*')" wire:navigate>
                             {{ __('Maths puzzles') }}
@@ -38,7 +30,7 @@
                     </flux:sidebar.group>
                 @endif
 
-                @if ($module !== 'maths')
+                @if ($module === 'bible')
                     <flux:sidebar.group :heading="__('Bible')" class="grid">
                         <flux:sidebar.item icon="book-open" :href="route('bible.index')" :current="request()->routeIs('bible.index')" wire:navigate>
                             {{ __('Daily verse') }}

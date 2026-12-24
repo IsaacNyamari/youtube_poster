@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\AudioTrack;
+use App\Services\Shorts\Module;
 use App\Services\Shorts\Ffmpeg;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
@@ -26,7 +27,7 @@ new #[Title('Audio Library')] class extends Component {
     #[Computed]
     public function tracks()
     {
-        return AudioTrack::query()->withCount('videos')->latest('id')->get();
+        return AudioTrack::query()->withCount(['videos' => fn ($query) => $query->whereIn('topic', Module::topics(Module::current()))])->latest('id')->get();
     }
 
     public function save(Ffmpeg $ffmpeg): void

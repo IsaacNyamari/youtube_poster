@@ -18,14 +18,14 @@ Route::post('deploy/webhook', DeployWebhookController::class)
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::view('modules', 'modules')->name('modules');
-    Route::livewire('dashboard', 'pages::dashboard')->name('dashboard');
-    Route::livewire('maths', 'pages::maths')->name('maths.index');
-    Route::livewire('videos', 'pages::videos')->name('videos.index');
+    Route::livewire('dashboard', 'pages::dashboard')->name('dashboard')->middleware('module');
+    Route::livewire('maths', 'pages::maths')->name('maths.index')->middleware('module:maths');
+    Route::livewire('videos', 'pages::videos')->name('videos.index')->middleware('module');
     Route::livewire('audio', 'pages::audio')->name('audio.index');
-    Route::livewire('publishing', 'pages::publishing')->name('publishing.index');
+    Route::livewire('publishing', 'pages::publishing')->name('publishing.index')->middleware('module');
     Route::livewire('youtube', 'pages::youtube')->name('youtube.edit');
-    Route::livewire('bible', 'pages::bible')->name('bible.index');
-    Route::livewire('bible/quiz', 'pages::bible-quiz')->name('bible.quiz');
+    Route::livewire('bible', 'pages::bible')->name('bible.index')->middleware('module:bible');
+    Route::livewire('bible/quiz', 'pages::bible-quiz')->name('bible.quiz')->middleware('module:bible');
     Route::livewire('bible/admin', 'pages::bible-admin')->middleware('admin')->name('bible.admin');
 
     Route::get('youtube/connect', [YouTubeOAuthController::class, 'redirect'])->name('youtube.connect');

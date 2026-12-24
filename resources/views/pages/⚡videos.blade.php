@@ -4,6 +4,7 @@ use App\Jobs\GenerateVideosJob;
 use App\Jobs\RenderVideoJob;
 use App\Models\AudioTrack;
 use App\Models\Video;
+use App\Services\Shorts\Module;
 use App\Services\Shorts\PublishingSlots;
 use App\Services\Shorts\PuzzleTopics;
 use App\Services\Shorts\ShortsSettings;
@@ -14,6 +15,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -21,6 +23,14 @@ use Livewire\WithPagination;
 
 new #[Title('Videos')] class extends Component {
     use WithPagination;
+
+    #[Locked]
+    public string $module = Module::MATHS;
+
+    public function mount(): void
+    {
+        $this->module = Module::current();
+    }
 
     #[Url]
     public string $search = '';
@@ -63,7 +73,7 @@ new #[Title('Videos')] class extends Component {
     #[Computed]
     public function videos()
     {
-        return Video::query()
+        return Video::query()->forModule($this->module)
             ->with('audioTrack')
             ->when($this->search !== '', function ($query): void {
                 $term = '%'.$this->search.'%';
@@ -83,13 +93,13 @@ new #[Title('Videos')] class extends Component {
     #[Computed]
     public function hasActiveRenders(): bool
     {
-        return Video::whereIn('render_status', [Video::RENDER_PENDING, Video::RENDER_RENDERING])->exists();
+        return Video::query()->forModule($this->module)->whereIn('render_status', [Video::RENDER_PENDING, Video::RENDER_RENDERING])->exists();
     }
 
     #[Computed]
     public function previewVideo(): ?Video
     {
-        return $this->previewId ? Video::with('audioTrack')->find($this->previewId) : null;
+        return $this->previewId ? Video::query()->forModule($this->module)->with('audioTrack')->find($this->previewId) : null;
     }
 
     #[Computed]
@@ -100,6 +110,8 @@ new #[Title('Videos')] class extends Component {
 
     public function generate(): void
     {
+        abort_unless($this->module === Module::MATHS, 404);
+
         $this->validate(
             [
                 'topics' => 'required|array|min:1',
@@ -115,6 +127,11 @@ new #[Title('Videos')] class extends Component {
         Flux::toast(variant: 'success', text: __(':count videos queued for generation.', ['count' => $this->generateCount]));
     }
 
+    private function video(int|string|null $id): Video
+    {
+        return Video::query()->forModule($this->module)->findOrFail($id);
+    }
+
     public function openPreview(int $id): void
     {
         $this->previewId = $id;
@@ -128,7 +145,7 @@ new #[Title('Videos')] class extends Component {
 
     public function regenerate(int $id, VideoGenerator $generator): void
     {
-        $video = Video::findOrFail($id);
+        $video = $this->video($id);
 
         try {
             $generator->reroll($video);
@@ -144,7 +161,7 @@ new #[Title('Videos')] class extends Component {
 
     public function rerender(int $id): void
     {
-        $video = Video::findOrFail($id);
+        $video = $this->video($id);
         $video->update(['render_status' => Video::RENDER_PENDING, 'render_error' => null]);
 
         RenderVideoJob::dispatch($video->id);
@@ -153,7 +170,7 @@ new #[Title('Videos')] class extends Component {
 
     public function delete(int $id): void
     {
-        Video::findOrFail($id)->delete();
+        $this->video($id)->delete();
         $this->selected = array_values(array_diff($this->selected, [$id, (string) $id]));
 
         Flux::toast(text: __('Video deleted.'));
@@ -161,7 +178,7 @@ new #[Title('Videos')] class extends Component {
 
     public function deleteSelected(): void
     {
-        Video::query()->whereIn('id', $this->selected)->get()->each->delete();
+        Video::query()->forModule($this->module)->whereIn('id', $this->selected)->get()->each->delete();
         $count = count($this->selected);
         $this->selected = [];
 
@@ -171,7 +188,7 @@ new #[Title('Videos')] class extends Component {
     #[Computed]
     public function totalVideos(): int
     {
-        return Video::query()->whereNotIn('publish_status', [Video::PUBLISH_PUBLISHING, Video::PUBLISH_PUBLISHED])->count();
+        return Video::query()->forModule($this->module)->whereNotIn('publish_status', [Video::PUBLISH_PUBLISHING, Video::PUBLISH_PUBLISHED])->count();
     }
 
     /**
@@ -182,7 +199,7 @@ new #[Title('Videos')] class extends Component {
     {
         $count = 0;
 
-        Video::query()
+        Video::query()->forModule($this->module)
             ->whereNotIn('publish_status', [Video::PUBLISH_PUBLISHING, Video::PUBLISH_PUBLISHED])
             ->chunkById(100, function ($videos) use (&$count): void {
                 foreach ($videos as $video) {
@@ -212,7 +229,7 @@ new #[Title('Videos')] class extends Component {
 
     public function openSchedule(int $id): void
     {
-        $video = Video::findOrFail($id);
+        $video = $this->video($id);
 
         $this->scheduleVideoId = $id;
         $this->scheduleAt = $video->scheduled_at
@@ -229,7 +246,7 @@ new #[Title('Videos')] class extends Component {
 
         try {
             $slots->schedule(
-                Video::findOrFail($this->scheduleVideoId),
+                $this->video($this->scheduleVideoId),
                 CarbonImmutable::parse($this->scheduleAt, $this->timezone),
             );
         } catch (\Throwable $e) {
@@ -244,7 +261,7 @@ new #[Title('Videos')] class extends Component {
 
     public function scheduleSelected(PublishingSlots $slots): void
     {
-        $videos = Video::query()->whereIn('id', $this->selected)->orderBy('id')->get();
+        $videos = Video::query()->forModule($this->module)->whereIn('id', $this->selected)->orderBy('id')->get();
         $count = $slots->scheduleMany($videos);
 
         $this->selected = [];
@@ -253,13 +270,13 @@ new #[Title('Videos')] class extends Component {
 
     public function unschedule(int $id, PublishingSlots $slots): void
     {
-        $slots->unschedule(Video::findOrFail($id));
+        $slots->unschedule($this->video($id));
     }
 
     public function publishNow(int $id, PublishingSlots $slots): void
     {
         try {
-            $slots->publishNow(Video::findOrFail($id));
+            $slots->publishNow($this->video($id));
             Flux::toast(variant: 'success', text: __('Upload started.'));
         } catch (\Throwable $e) {
             Flux::toast(variant: 'danger', text: $e->getMessage());
@@ -269,7 +286,7 @@ new #[Title('Videos')] class extends Component {
     public function retryUpload(int $id, PublishingSlots $slots): void
     {
         try {
-            $slots->retry(Video::findOrFail($id));
+            $slots->retry($this->video($id));
             Flux::toast(variant: 'success', text: __('Upload queued again.'));
         } catch (\Throwable $e) {
             Flux::toast(variant: 'danger', text: $e->getMessage());
@@ -280,15 +297,19 @@ new #[Title('Videos')] class extends Component {
 <section class="w-full space-y-6" @if ($this->hasActiveRenders) wire:poll.5s @endif>
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
-            <flux:heading size="xl">{{ __('Videos') }}</flux:heading>
-            <flux:subheading>{{ __('Preview, regenerate, schedule and publish your generated puzzles.') }}</flux:subheading>
+            <flux:heading size="xl">{{ __(':module videos', ['module' => Module::name($this->module)]) }}</flux:heading>
+            <flux:subheading>{{ $module === Module::MATHS ? __('Preview, regenerate, schedule and publish your maths puzzles.') : __('Preview, schedule and publish your Bible videos.') }}</flux:subheading>
         </div>
     </div>
 
-    @include('partials.generate-panel')
+    @if ($module === Module::MATHS)
+        @include('partials.generate-panel')
+    @else
+        <flux:button icon="sparkles" :href="route('bible.index')" wire:navigate>{{ __('Make quiz videos') }}</flux:button>
+    @endif
 
     <div class="flex flex-wrap items-center gap-3">
-        <flux:input wire:model.live.debounce.400ms="search" icon="magnifying-glass" :placeholder="__('Search title, number or YouTube id')" class="max-w-xs" />
+        <flux:input wire:model.live.debounce.400ms="search" icon="magnifying-glass" :placeholder="__('Search title, answer or YouTube id')" class="max-w-xs" />
 
         <flux:select wire:model.live="renderFilter" class="max-w-40">
             <flux:select.option value="">{{ __('Any render') }}</flux:select.option>
@@ -307,7 +328,7 @@ new #[Title('Videos')] class extends Component {
         <flux:button size="sm" variant="ghost" wire:click="selectPage">{{ __('Select page') }}</flux:button>
 
         @if ($this->totalVideos > 0)
-            <flux:button size="sm" variant="danger" icon="trash" x-on:click="$dispatch('confirm-action', { heading: {{ \Illuminate\Support\Js::from(__('Delete all videos')) }}, message: {{ \Illuminate\Support\Js::from(__('Delete :count unpublished videos and their files? Published videos are kept as records so a puzzle is never used twice. This cannot be undone.', ['count' => $this->totalVideos])) }}, label: {{ \Illuminate\Support\Js::from(__('Delete all')) }}, run: () => $wire.deleteAll() })">
+            <flux:button size="sm" variant="danger" icon="trash" x-on:click="$dispatch('confirm-action', { heading: {{ \Illuminate\Support\Js::from(__('Delete all videos')) }}, message: {{ \Illuminate\Support\Js::from(__('Delete :count unpublished videos and their files? Published videos are kept as records so nothing is used twice. This cannot be undone.', ['count' => $this->totalVideos])) }}, label: {{ \Illuminate\Support\Js::from(__('Delete all')) }}, run: () => $wire.deleteAll() })">
                 {{ __('Delete all') }} ({{ $this->totalVideos }})
             </flux:button>
         @endif

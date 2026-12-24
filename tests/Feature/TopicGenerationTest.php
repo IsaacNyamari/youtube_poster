@@ -59,5 +59,5 @@ test('maths videos store their question and keep their topic when regenerated', 
         ->and($video->answerText())->toBe($video->answer)
         ->and($video->base_number)->toBeNull();
 
-    $this->actingAs($user)->get(route('videos.index'))->assertOk()->assertSee('Graph Theory');
+    $this->actingAs($user)->withSession(['module' => 'maths'])->get(route('videos.index'))->assertOk()->assertSee('Graph Theory');
 });

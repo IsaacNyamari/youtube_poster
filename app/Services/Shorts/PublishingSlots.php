@@ -194,10 +194,13 @@ class PublishingSlots
     /**
      * Move every upcoming scheduled video onto the currently configured posting times, keeping their order.
      * Videos that are already due or uploading are left alone.
+     *
+     * @param  list<string>|null  $topics  Limit to these topics.
      */
-    public function refit(): int
+    public function refit(?array $topics = null): int
     {
         $ids = Video::query()
+            ->when($topics !== null, fn ($query) => $query->whereIn('topic', $topics))
             ->where('topic', '!=', PuzzleTopics::BIBLE_VERSE)
             ->where('publish_status', Video::PUBLISH_SCHEDULED)
             ->where('scheduled_at', '>', now()->addMinute())
@@ -225,14 +228,16 @@ class PublishingSlots
      *
      * @param  list<string>  $times  Times of day, such as "09:00".
      * @param  list<int>  $weekdays  ISO weekdays, 1 (Monday) to 7 (Sunday).
+     * @param  list<string>|null  $topics  Limit to these topics.
      */
-    public function reschedule(string $startDate, array $times, int $everyDays, array $weekdays, bool $includeUnscheduled = false): int
+    public function reschedule(string $startDate, array $times, int $everyDays, array $weekdays, bool $includeUnscheduled = false, ?array $topics = null): int
     {
         $start = CarbonImmutable::parse($startDate, (string) ShortsSettings::get('timezone'))->startOfDay();
         $times = $this->normalizeTimes($times);
 
-        return DB::transaction(function () use ($start, $times, $everyDays, $weekdays, $includeUnscheduled): int {
+        return DB::transaction(function () use ($start, $times, $everyDays, $weekdays, $includeUnscheduled, $topics): int {
             $videos = Video::query()
+                ->when($topics !== null, fn ($query) => $query->whereIn('topic', $topics))
                 ->where('topic', '!=', PuzzleTopics::BIBLE_VERSE)
                 ->where('publish_status', Video::PUBLISH_SCHEDULED)
                 ->where('scheduled_at', '>', now()->addMinute())
@@ -240,7 +245,7 @@ class PublishingSlots
                 ->get();
 
             if ($includeUnscheduled) {
-                $videos = $videos->concat(Video::query()->ready()->where('topic', '!=', PuzzleTopics::BIBLE_VERSE)->where('publish_status', Video::PUBLISH_PENDING)->orderBy('id')->get());
+                $videos = $videos->concat(Video::query()->ready()->when($topics !== null, fn ($query) => $query->whereIn('topic', $topics))->where('topic', '!=', PuzzleTopics::BIBLE_VERSE)->where('publish_status', Video::PUBLISH_PENDING)->orderBy('id')->get());
             }
 
             Video::query()->whereKey($videos->modelKeys())->update(['scheduled_at' => null]);
@@ -303,13 +308,16 @@ class PublishingSlots
 
     /**
      * Fill the free slots within the configured horizon with unscheduled videos.
+     *
+     * @param  list<string>|null  $topics  Limit to these topics.
      */
-    public function autoFill(): int
+    public function autoFill(?array $topics = null): int
     {
         $days = max(1, (int) ShortsSettings::get('days_ahead'));
 
         $videos = Video::query()
             ->ready()
+            ->when($topics !== null, fn ($query) => $query->whereIn('topic', $topics))
             ->where('publish_status', Video::PUBLISH_PENDING)
             // Verse of the day videos are scheduled for their own date by the Bible automation.
             ->where('topic', '!=', PuzzleTopics::BIBLE_VERSE)

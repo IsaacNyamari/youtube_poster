@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Video;
+use App\Services\Shorts\Module;
 use App\Services\Shorts\PublishingSlots;
 use App\Services\Shorts\PuzzleTopics;
 use App\Services\Shorts\ShortsSettings;
@@ -8,10 +9,14 @@ use Flux\Flux;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
 new #[Title('Publishing')] class extends Component {
+    #[Locked]
+    public string $module = Module::MATHS;
+
     public string $postTimes = '';
 
     public int $postEveryDays = 1;
@@ -42,6 +47,8 @@ new #[Title('Publishing')] class extends Component {
 
     public function mount(): void
     {
+        $this->module = Module::current();
+
         $settings = ShortsSettings::all();
 
         $this->postTimes = implode(', ', (array) $settings['post_times']);
@@ -64,7 +71,7 @@ new #[Title('Publishing')] class extends Component {
             'daysAhead' => 'required|integer|min:1|max:'.PublishingSlots::MAX_DAYS_AHEAD,
             'timezone' => 'required|timezone',
             'generatePerDay' => 'required|integer|min:0|max:100',
-            'autoTopics' => 'required|array|min:1',
+            'autoTopics' => $this->module === Module::MATHS ? 'required|array|min:1' : 'array',
             'autoTopics.*' => Rule::in(PuzzleTopics::keys()),
         ], ['autoTopics.required' => __('Choose at least one topic.')]);
 
@@ -85,9 +92,13 @@ new #[Title('Publishing')] class extends Component {
         ShortsSettings::set('days_ahead', $this->daysAhead);
         ShortsSettings::set('timezone', $this->timezone);
         ShortsSettings::set('auto_schedule', $this->autoSchedule);
-        ShortsSettings::set('auto_generate', $this->autoGenerate);
-        ShortsSettings::set('generate_per_day', $this->generatePerDay);
-        ShortsSettings::set('auto_topics', array_values($this->autoTopics));
+
+        // Automatic generation is a maths feature; Bible automation is set on its own page.
+        if ($this->module === Module::MATHS) {
+            ShortsSettings::set('auto_generate', $this->autoGenerate);
+            ShortsSettings::set('generate_per_day', $this->generatePerDay);
+            ShortsSettings::set('auto_topics', array_values($this->autoTopics));
+        }
 
         $this->postTimes = implode(', ', $times);
 
@@ -127,6 +138,7 @@ new #[Title('Publishing')] class extends Component {
                 $this->rescheduleEveryDays,
                 array_map('intval', $this->rescheduleWeekdays),
                 $this->rescheduleUnscheduled,
+                Module::topics($this->module),
             );
         } catch (\RuntimeException $e) {
             $this->addError('rescheduleTimes', $e->getMessage());
@@ -141,7 +153,7 @@ new #[Title('Publishing')] class extends Component {
 
     public function refitSchedule(PublishingSlots $slots): void
     {
-        Flux::toast(variant: 'success', text: __(':count scheduled videos were moved onto the posting times.', ['count' => $slots->refit()]));
+        Flux::toast(variant: 'success', text: __(':count scheduled videos were moved onto the posting times.', ['count' => $slots->refit(Module::topics($this->module))]));
     }
 
     #[Computed]
@@ -165,7 +177,7 @@ new #[Title('Publishing')] class extends Component {
     #[Computed]
     public function upcoming()
     {
-        return Video::query()
+        return Video::query()->forModule($this->module)
             ->whereIn('publish_status', [Video::PUBLISH_SCHEDULED, Video::PUBLISH_PUBLISHING])
             ->orderBy('scheduled_at')
             ->limit(30)
@@ -178,7 +190,7 @@ new #[Title('Publishing')] class extends Component {
     #[Computed]
     public function scheduled(): array
     {
-        $query = Video::query()->where('publish_status', Video::PUBLISH_SCHEDULED);
+        $query = Video::query()->forModule($this->module)->where('publish_status', Video::PUBLISH_SCHEDULED);
 
         return [
             'count' => (clone $query)->count(),
@@ -189,7 +201,7 @@ new #[Title('Publishing')] class extends Component {
     #[Computed]
     public function failed()
     {
-        return Video::query()->where('publish_status', Video::PUBLISH_FAILED)->latest('updated_at')->limit(50)->get();
+        return Video::query()->forModule($this->module)->where('publish_status', Video::PUBLISH_FAILED)->latest('updated_at')->limit(50)->get();
     }
 
     #[Computed]
@@ -198,24 +210,24 @@ new #[Title('Publishing')] class extends Component {
         return [
             'jobs' => auth()->user()->is_admin ? DB::table('jobs')->count() : 0,
             'failed' => auth()->user()->is_admin ? DB::table('failed_jobs')->count() : 0,
-            'unscheduled' => Video::ready()->where('publish_status', Video::PUBLISH_PENDING)->count(),
+            'unscheduled' => Video::query()->forModule($this->module)->ready()->where('publish_status', Video::PUBLISH_PENDING)->count(),
         ];
     }
 
     public function fillSchedule(PublishingSlots $slots): void
     {
-        Flux::toast(variant: 'success', text: __(':count videos scheduled.', ['count' => $slots->autoFill()]));
+        Flux::toast(variant: 'success', text: __(':count videos scheduled.', ['count' => $slots->autoFill(Module::topics($this->module))]));
     }
 
     public function unschedule(int $id, PublishingSlots $slots): void
     {
-        $slots->unschedule(Video::findOrFail($id));
+        $slots->unschedule(Video::query()->forModule($this->module)->findOrFail($id));
     }
 
     public function publishNow(int $id, PublishingSlots $slots): void
     {
         try {
-            $slots->publishNow(Video::findOrFail($id));
+            $slots->publishNow(Video::query()->forModule($this->module)->findOrFail($id));
             Flux::toast(variant: 'success', text: __('Upload started.'));
         } catch (\Throwable $e) {
             Flux::toast(variant: 'danger', text: $e->getMessage());
@@ -225,7 +237,7 @@ new #[Title('Publishing')] class extends Component {
     public function retry(int $id, PublishingSlots $slots): void
     {
         try {
-            $slots->retry(Video::findOrFail($id));
+            $slots->retry(Video::query()->forModule($this->module)->findOrFail($id));
             Flux::toast(variant: 'success', text: __('Upload queued again.'));
         } catch (\Throwable $e) {
             Flux::toast(variant: 'danger', text: $e->getMessage());
@@ -236,7 +248,7 @@ new #[Title('Publishing')] class extends Component {
     {
         $count = 0;
 
-        foreach (Video::query()->where('publish_status', Video::PUBLISH_FAILED)->cursor() as $video) {
+        foreach (Video::query()->forModule($this->module)->where('publish_status', Video::PUBLISH_FAILED)->cursor() as $video) {
             try {
                 $slots->retry($video);
                 $count++;
@@ -261,8 +273,8 @@ new #[Title('Publishing')] class extends Component {
 <section class="w-full space-y-6" wire:poll.15s>
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-            <flux:heading size="xl">{{ __('Publishing') }}</flux:heading>
-            <flux:subheading>{{ __('Posting times, frequency and the upcoming upload queue.') }}</flux:subheading>
+            <flux:heading size="xl">{{ __(':module publishing', ['module' => Module::name($this->module)]) }}</flux:heading>
+            <flux:subheading>{{ __('Your :module upload queue. Posting times and pausing apply to your whole channel.', ['module' => Module::name($this->module)]) }}</flux:subheading>
         </div>
 
         <div class="flex flex-wrap gap-2">
@@ -309,17 +321,19 @@ new #[Title('Publishing')] class extends Component {
 
             <flux:checkbox wire:model="autoSchedule" :label="__('Automatically schedule unpublished videos every hour')" />
 
-            <flux:checkbox wire:model="autoGenerate" :label="__('Automatically generate new videos every day')" />
+            @if ($module === Module::MATHS)
+                <flux:checkbox wire:model="autoGenerate" :label="__('Automatically generate new videos every day')" />
 
-            <flux:input type="number" min="0" max="100" wire:model="generatePerDay" :label="__('Videos to generate per day')" :description="__('Created once a day. Already queued today: :n.', ['n' => \App\Console\Commands\AutoGenerateVideos::generatedToday()])" />
+                <flux:input type="number" min="0" max="100" wire:model="generatePerDay" :label="__('Videos to generate per day')" :description="__('Created once a day. Already queued today: :n.', ['n' => \App\Console\Commands\AutoGenerateVideos::generatedToday()])" />
 
-            <flux:heading size="sm">{{ __('Topics for automatic videos') }}</flux:heading>
-            <div class="max-h-56 space-y-2 overflow-y-auto rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">
-                @foreach (PuzzleTopics::all() as $key => $label)
-                    <flux:checkbox wire:model="autoTopics" :value="$key" :label="__($label)" />
-                @endforeach
-            </div>
-            <flux:error name="autoTopics" />
+                <flux:heading size="sm">{{ __('Topics for automatic videos') }}</flux:heading>
+                <div class="max-h-56 space-y-2 overflow-y-auto rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">
+                    @foreach (PuzzleTopics::all() as $key => $label)
+                        <flux:checkbox wire:model="autoTopics" :value="$key" :label="__($label)" />
+                    @endforeach
+                </div>
+                <flux:error name="autoTopics" />
+            @endif
 
             <flux:button type="submit" variant="primary">{{ __('Save') }}</flux:button>
         </form>

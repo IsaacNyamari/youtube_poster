@@ -3,16 +3,26 @@
 use App\Models\AudioTrack;
 use App\Models\Video;
 use App\Models\YoutubeConnection;
+use App\Services\Shorts\Module;
 use App\Services\Shorts\PublishingSlots;
 use App\Services\Shorts\ShortsSettings;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
 new #[Title('Dashboard')] class extends Component {
+    #[Locked]
+    public string $module = Module::MATHS;
+
+    public function mount(): void
+    {
+        $this->module = Module::current();
+    }
+
     /**
      * @return array<string, int>
      */
@@ -20,13 +30,13 @@ new #[Title('Dashboard')] class extends Component {
     public function stats(): array
     {
         return [
-            'total' => Video::count(),
-            'published' => Video::where('publish_status', Video::PUBLISH_PUBLISHED)->count(),
-            'scheduled' => Video::whereIn('publish_status', [Video::PUBLISH_SCHEDULED, Video::PUBLISH_PUBLISHING])->count(),
-            'pending' => Video::where('publish_status', Video::PUBLISH_PENDING)->count(),
-            'failed' => Video::where('publish_status', Video::PUBLISH_FAILED)->count(),
-            'rendering' => Video::whereIn('render_status', [Video::RENDER_PENDING, Video::RENDER_RENDERING])->count(),
-            'render_failed' => Video::where('render_status', Video::RENDER_FAILED)->count(),
+            'total' => Video::query()->forModule($this->module)->count(),
+            'published' => Video::query()->forModule($this->module)->where('publish_status', Video::PUBLISH_PUBLISHED)->count(),
+            'scheduled' => Video::query()->forModule($this->module)->whereIn('publish_status', [Video::PUBLISH_SCHEDULED, Video::PUBLISH_PUBLISHING])->count(),
+            'pending' => Video::query()->forModule($this->module)->where('publish_status', Video::PUBLISH_PENDING)->count(),
+            'failed' => Video::query()->forModule($this->module)->where('publish_status', Video::PUBLISH_FAILED)->count(),
+            'rendering' => Video::query()->forModule($this->module)->whereIn('render_status', [Video::RENDER_PENDING, Video::RENDER_RENDERING])->count(),
+            'render_failed' => Video::query()->forModule($this->module)->where('render_status', Video::RENDER_FAILED)->count(),
             'audio' => AudioTrack::count(),
             'audio_active' => AudioTrack::where('is_active', true)->count(),
             'queued_jobs' => Auth::user()->is_admin ? DB::table('jobs')->count() : null,
@@ -37,13 +47,13 @@ new #[Title('Dashboard')] class extends Component {
     #[Computed]
     public function recent()
     {
-        return Video::query()->latest('id')->limit(8)->get();
+        return Video::query()->forModule($this->module)->latest('id')->limit(8)->get();
     }
 
     #[Computed]
     public function upcoming()
     {
-        return Video::query()
+        return Video::query()->forModule($this->module)
             ->whereIn('publish_status', [Video::PUBLISH_SCHEDULED, Video::PUBLISH_PUBLISHING])
             ->orderBy('scheduled_at')
             ->limit(8)
@@ -78,7 +88,7 @@ new #[Title('Dashboard')] class extends Component {
 
     public function fillSchedule(PublishingSlots $slots): void
     {
-        $count = $slots->autoFill();
+        $count = $slots->autoFill(Module::topics($this->module));
 
         Flux::toast(variant: 'success', text: __(':count videos scheduled.', ['count' => $count]));
     }
@@ -87,8 +97,8 @@ new #[Title('Dashboard')] class extends Component {
 <section class="w-full space-y-6" wire:poll.10s>
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-            <flux:heading size="xl">{{ __('Dashboard') }}</flux:heading>
-            <flux:subheading>{{ __('Videos and publishing across both modules.') }}</flux:subheading>
+            <flux:heading size="xl">{{ __(':module dashboard', ['module' => Module::name($this->module)]) }}</flux:heading>
+            <flux:subheading>{{ __('Your :module videos and their publishing schedule.', ['module' => Module::name($this->module)]) }}</flux:subheading>
         </div>
 
         <div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-end">
@@ -183,7 +193,7 @@ new #[Title('Dashboard')] class extends Component {
                         <flux:badge size="sm" :color="match ($video->render_status) { 'ready' => 'green', 'failed' => 'red', default => 'amber' }">{{ $video->render_status }}</flux:badge>
                     </div>
                 @empty
-                    <flux:text>{{ __('No videos yet. Make some in the Maths or Bible module.') }}</flux:text>
+                    <flux:text>{{ __('No videos yet. Make some from the module menu.') }}</flux:text>
                 @endforelse
             </div>
         </div>
