@@ -88,6 +88,13 @@ test('the canon has 66 books and 1189 chapters', function () {
         ->and($books->where(1, 'old'))->toHaveCount(39);
 });
 
+test('the bundled King James Version imports without naming a path', function () {
+    $this->artisan('bible:import')->assertSuccessful();
+
+    expect(app(Scripture::class)->verses()->count())->toBe(31102)
+        ->and(app(Scripture::class)->find('John 11:35')->text)->toBe('Jesus wept.');
+});
+
 test('an incomplete file is refused and translator notes are removed', function () {
     $path = tempnam(sys_get_temp_dir(), 'bible').'.json';
     file_put_contents($path, json_encode([['book' => 'Genesis', 'chapter' => 1, 'verse' => 4, 'text' => '¶ And God saw the light, that {it was} good.{the light from: Heb. between}']]));

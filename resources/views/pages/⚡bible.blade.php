@@ -97,7 +97,7 @@ new #[Title('Daily verse')] class extends Component {
     @if (! $this->translation)
         <flux:callout icon="exclamation-triangle" color="amber">
             <flux:callout.heading>{{ __('No Bible translation imported yet') }}</flux:callout.heading>
-            <flux:callout.text>{{ __('Run: php artisan bible:import path/to/bible.json --code=KJV') }}</flux:callout.text>
+            <flux:callout.text>{{ __('Run: php artisan bible:import') }}</flux:callout.text>
         </flux:callout>
     @else
         <div class="rounded-2xl border border-zinc-200 p-4 dark:border-zinc-700 sm:p-6">
