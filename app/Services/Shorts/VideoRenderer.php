@@ -55,7 +55,8 @@ class VideoRenderer
             $font = ShortsFonts::resolve((int) $style['font']);
 
             $this->renderFrame($workDir, 'base', $this->baseGraph($video, $palette, $font, $workDir), $paths['base']);
-            $this->renderVideo($workDir, $paths, $palette, $font, $track);
+            // A verse is for reading, so only quizzes and puzzles count down.
+            $this->renderVideo($workDir, $paths, $palette, $font, $track, $video->topic !== PuzzleTopics::BIBLE_VERSE);
 
             $this->ffmpeg->run(['-i', $paths['base'], '-vf', 'scale=540:960', '-frames:v', '1', '-q:v', '3', $paths['thumb']]);
 
@@ -116,7 +117,11 @@ class VideoRenderer
     {
         $style = $video->style;
 
-        if ($video->isMath()) {
+        if ($video->isBible()) {
+            $isVerse = $video->topic === PuzzleTopics::BIBLE_VERSE;
+            $instruction = $video->topicLabel();
+            $hint = $isVerse ? 'READ IT' : 'ANSWER?';
+        } elseif ($video->isMath()) {
             $instruction = $video->topicLabel();
             $hint = 'SOLVE IT!';
         } else {
@@ -141,7 +146,7 @@ class VideoRenderer
         $filters[] = $this->text($font, $hint, 110, $palette['accent'], '(w-text_w)/2', '195');
         $filters[] = $this->text($font, $style['footer'], 44, $palette['headerText'], '(w-text_w)/2', '1852');
 
-        array_push($filters, ...($video->isMath()
+        array_push($filters, ...($video->isMath() || $video->isBible()
             ? $this->question($video, $palette['text'], $workDir)
             : $this->grid($video, $palette['text'], $font)));
 
@@ -176,19 +181,26 @@ class VideoRenderer
     {
         $lines = explode("\n", (string) $video->question);
         $longest = max(array_map('mb_strlen', $lines));
-        $size = (int) min(96, floor(900 / ($longest * 0.57)));
-        $lineHeight = (int) floor($size * 1.9);
+        // Bible cards carry many more lines than a sum, so they are smaller and tighter.
+        [$maxSize, $spacing] = $video->isBible() ? [60, 1.5] : [96, 1.9];
+        $size = (int) min($maxSize, floor(900 / ($longest * 0.57)), floor(self::GRID_H / (count($lines) * $spacing)));
+        $lineHeight = (int) floor($size * $spacing);
         $top = self::GRID_Y + (self::GRID_H - count($lines) * $lineHeight) / 2;
         $font = Ffmpeg::escapePath(ShortsFonts::resolve(0));
         $filters = [];
 
         foreach ($lines as $index => $line) {
+            if ($line === '') {
+                continue;
+            }
+
             $path = $workDir.DIRECTORY_SEPARATOR."line-{$index}.txt";
             File::put($path, $line);
 
             $y = (int) round($top + $index * $lineHeight + $lineHeight / 2);
+            $vertical = $video->isBible() ? ($y + (int) round($size * 0.35)).'-max_glyph_a' : "{$y}-text_h/2";
             $filters[] = "drawtext=fontfile='{$font}':textfile='".Ffmpeg::escapePath($path)."':expansion=none"
-                .":fontsize={$size}:fontcolor=0x{$color}:x=(w-text_w)/2:y={$y}-text_h/2";
+                .":fontsize={$size}:fontcolor=0x{$color}:x=(w-text_w)/2:y={$vertical}";
         }
 
         return $filters;
@@ -201,7 +213,7 @@ class VideoRenderer
      * @param  array{base: string, video: string, thumb: string}  $paths
      * @param  array<string, string>  $palette
      */
-    private function renderVideo(string $workDir, array $paths, array $palette, string $font, ?AudioTrack $track): void
+    private function renderVideo(string $workDir, array $paths, array $palette, string $font, ?AudioTrack $track, bool $countdown): void
     {
         $fps = (int) config('shorts.video.fps');
         $duration = (int) config('shorts.video.duration');
@@ -211,9 +223,11 @@ class VideoRenderer
               .'afade=t=in:st=0:d=0.15,afade=t=out:st='.($duration - 0.3).':d=0.3[aout]'
             : "[1:a]atrim=0:{$duration},asetpts=PTS-STARTPTS[aout]";
 
+        $timer = 'drawtext=fontfile=\''.Ffmpeg::escapePath($font).'\':text=\'%{eif\:trunc('.$duration.'-t)+1\:d}\''
+            .':fontsize=170:fontcolor=0x'.$palette['accent'].':x=(w-text_w)/2:y=1615';
+
         $graph = implode(";\n", [
-            '[0:v]drawtext=fontfile=\''.Ffmpeg::escapePath($font).'\':text=\'%{eif\:trunc('.$duration.'-t)+1\:d}\''
-                .':fontsize=170:fontcolor=0x'.$palette['accent'].':x=(w-text_w)/2:y=1615[timed]',
+            '[0:v]'.($countdown ? $timer : 'null').'[timed]',
             'color=c=0x'.$palette['accent'].':s='.self::WIDTH.'x28:r='.$fps.'[bar]',
             '[timed][bar]overlay=x=\'-w+W*t/'.$duration.'\':y=1800,format=yuv420p[v]',
             $audioFilter,

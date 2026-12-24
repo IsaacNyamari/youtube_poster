@@ -23,7 +23,7 @@
             <flux:menu.item icon="arrow-path" wire:click="retryUpload({{ $video->id }})">{{ __('Retry upload') }}</flux:menu.item>
         @endif
 
-        @if (! in_array($video->publish_status, ['published', 'publishing']))
+        @if (! $video->isBible() && ! in_array($video->publish_status, ['published', 'publishing']))
             <flux:menu.item icon="sparkles" x-on:click="$dispatch('confirm-action', { heading: {{ \Illuminate\Support\Js::from(__('Regenerate video')) }}, message: {{ \Illuminate\Support\Js::from(__('Replace this video with a brand new puzzle?')) }}, label: {{ \Illuminate\Support\Js::from(__('Regenerate')) }}, danger: false, run: () => $wire.regenerate({{ $video->id }}) })">{{ __('Regenerate') }}</flux:menu.item>
         @endif
 

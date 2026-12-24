@@ -22,6 +22,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('audio', 'pages::audio')->name('audio.index');
     Route::livewire('publishing', 'pages::publishing')->name('publishing.index');
     Route::livewire('youtube', 'pages::youtube')->name('youtube.edit');
+    Route::livewire('bible', 'pages::bible')->name('bible.index');
+    Route::livewire('bible/quiz', 'pages::bible-quiz')->name('bible.quiz');
+    Route::livewire('bible/admin', 'pages::bible-admin')->middleware('admin')->name('bible.admin');
 
     Route::get('youtube/connect', [YouTubeOAuthController::class, 'redirect'])->name('youtube.connect');
     Route::get('youtube/callback', [YouTubeOAuthController::class, 'callback'])->name('youtube.callback');

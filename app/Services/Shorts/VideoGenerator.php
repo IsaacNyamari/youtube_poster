@@ -40,6 +40,10 @@ class VideoGenerator
             throw new RuntimeException('Published videos cannot be regenerated.');
         }
 
+        if ($video->isBible()) {
+            throw new RuntimeException('Bible videos are made from Scripture and cannot be re-rolled.');
+        }
+
         $this->audio->release($video->audio_track_id);
         $video->deleteFiles();
 

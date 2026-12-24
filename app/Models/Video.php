@@ -11,13 +11,16 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
 
+/**
+ * @property int $user_id
+ */
 #[Fillable([
     'user_id',
     'title', 'description', 'tags', 'puzzle_hash', 'topic', 'question', 'answer', 'pattern', 'base_number', 'odd_number',
     'grid_rows', 'grid_cols', 'answer_row', 'answer_col', 'style', 'audio_track_id',
     'file_path', 'thumbnail_path', 'duration', 'file_size', 'render_status', 'render_error',
     'publish_status', 'scheduled_at', 'published_at', 'youtube_video_id',
-    'upload_session_uri', 'upload_attempts', 'publish_error',
+    'upload_session_uri', 'upload_attempts', 'publish_error', 'bible_question_id', 'bible_daily_verse_id',
 ])]
 class Video extends Model
 {
@@ -72,7 +75,12 @@ class Video extends Model
 
     public function isMath(): bool
     {
-        return $this->topic !== PuzzleTopics::ODD_ONE_OUT;
+        return isset(PuzzleTopics::MATH[$this->topic]);
+    }
+
+    public function isBible(): bool
+    {
+        return isset(PuzzleTopics::BIBLE[$this->topic]);
     }
 
     public function topicLabel(): string
@@ -82,7 +90,7 @@ class Video extends Model
 
     public function answerText(): string
     {
-        return (string) ($this->isMath() ? $this->answer : $this->odd_number);
+        return (string) ($this->isMath() || $this->isBible() ? ($this->answer ?? '—') : $this->odd_number);
     }
 
     /**
@@ -90,7 +98,7 @@ class Video extends Model
      */
     public function puzzleSummary(): string
     {
-        return $this->isMath()
+        return $this->isMath() || $this->isBible()
             ? $this->topicLabel().': '.str_replace("\n", ' ', (string) $this->question)
             : __('among').' '.$this->base_number;
     }
@@ -118,6 +126,21 @@ class Video extends Model
 
     protected static function booted(): void
     {
+        // Publishing history and failures of Bible videos.
+        static::updated(function (Video $video): void {
+            if (! $video->isBible()) {
+                return;
+            }
+
+            if ($video->wasChanged('publish_status') && $video->publish_status === self::PUBLISH_PUBLISHED) {
+                BibleLog::record('published', $video->title, $video->user_id, $video->id);
+            } elseif ($video->wasChanged('publish_status') && $video->publish_status === self::PUBLISH_FAILED) {
+                BibleLog::record('failed', "{$video->title}: {$video->publish_error}", $video->user_id, $video->id);
+            } elseif ($video->wasChanged('render_status') && $video->render_status === self::RENDER_FAILED) {
+                BibleLog::record('failed', "{$video->title}: {$video->render_error}", $video->user_id, $video->id);
+            }
+        });
+
         static::deleted(function (Video $video): void {
             $video->deleteFiles();
         });
