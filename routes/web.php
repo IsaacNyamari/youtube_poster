@@ -17,6 +17,7 @@ Route::post('deploy/webhook', DeployWebhookController::class)
     ->name('deploy.webhook');
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::view('modules', 'modules')->name('modules');
     Route::livewire('dashboard', 'pages::dashboard')->name('dashboard');
     Route::livewire('maths', 'pages::maths')->name('maths.index');
     Route::livewire('videos', 'pages::videos')->name('videos.index');

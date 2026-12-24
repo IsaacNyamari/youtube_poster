@@ -10,32 +10,49 @@
                 <flux:sidebar.collapse class="lg:hidden" />
             </flux:sidebar.header>
 
+            @php
+                // The module being worked in. Shared pages keep showing the one visited last.
+                $module = match (true) {
+                    request()->routeIs('maths.*') => 'maths',
+                    request()->routeIs('bible.*') => 'bible',
+                    default => session('module'),
+                };
+                session(['module' => $module]);
+            @endphp
+
             <flux:sidebar.nav>
                 <flux:sidebar.group :heading="__('Platform')" class="grid">
                     <flux:sidebar.item icon="home" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>
                         {{ __('Dashboard') }}
                     </flux:sidebar.item>
-                </flux:sidebar.group>
-
-                <flux:sidebar.group :heading="__('Maths')" class="grid">
-                    <flux:sidebar.item icon="calculator" :href="route('maths.index')" :current="request()->routeIs('maths.*')" wire:navigate>
-                        {{ __('Maths puzzles') }}
+                    <flux:sidebar.item icon="squares-2x2" :href="route('modules')">
+                        {{ __('Switch module') }}
                     </flux:sidebar.item>
                 </flux:sidebar.group>
 
-                <flux:sidebar.group :heading="__('Bible')" class="grid">
-                    <flux:sidebar.item icon="book-open" :href="route('bible.index')" :current="request()->routeIs('bible.index')" wire:navigate>
-                        {{ __('Daily verse') }}
-                    </flux:sidebar.item>
-                    <flux:sidebar.item icon="academic-cap" :href="route('bible.quiz')" :current="request()->routeIs('bible.quiz')" wire:navigate>
-                        {{ __('Bible quiz') }}
-                    </flux:sidebar.item>
-                    @if (auth()->user()->is_admin)
-                        <flux:sidebar.item icon="pencil-square" :href="route('bible.admin')" :current="request()->routeIs('bible.admin')" wire:navigate>
-                            {{ __('Bible content') }}
+                @if ($module !== 'bible')
+                    <flux:sidebar.group :heading="__('Maths')" class="grid">
+                        <flux:sidebar.item icon="calculator" :href="route('maths.index')" :current="request()->routeIs('maths.*')" wire:navigate>
+                            {{ __('Maths puzzles') }}
                         </flux:sidebar.item>
-                    @endif
-                </flux:sidebar.group>
+                    </flux:sidebar.group>
+                @endif
+
+                @if ($module !== 'maths')
+                    <flux:sidebar.group :heading="__('Bible')" class="grid">
+                        <flux:sidebar.item icon="book-open" :href="route('bible.index')" :current="request()->routeIs('bible.index')" wire:navigate>
+                            {{ __('Daily verse') }}
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="academic-cap" :href="route('bible.quiz')" :current="request()->routeIs('bible.quiz')" wire:navigate>
+                            {{ __('Bible quiz') }}
+                        </flux:sidebar.item>
+                        @if (auth()->user()->is_admin)
+                            <flux:sidebar.item icon="pencil-square" :href="route('bible.admin')" :current="request()->routeIs('bible.admin')" wire:navigate>
+                                {{ __('Bible content') }}
+                            </flux:sidebar.item>
+                        @endif
+                    </flux:sidebar.group>
+                @endif
 
                 <flux:sidebar.group :heading="__('Publishing')" class="grid">
                     <flux:sidebar.item icon="film" :href="route('videos.index')" :current="request()->routeIs('videos.*')" wire:navigate>

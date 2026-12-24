@@ -13,6 +13,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Signed-in users who open the login page pick a module, as they do after logging in.
+        $middleware->redirectUsersTo(fn (): string => route('modules'));
+
         $middleware->alias([
             'admin' => EnsureUserIsAdmin::class,
         ]);

@@ -88,7 +88,7 @@ new #[Title('Dashboard')] class extends Component {
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
             <flux:heading size="xl">{{ __('Dashboard') }}</flux:heading>
-            <flux:subheading>{{ __('Choose a module. Videos, audio and publishing are shared by both.') }}</flux:subheading>
+            <flux:subheading>{{ __('Videos and publishing across both modules.') }}</flux:subheading>
         </div>
 
         <div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-end">
@@ -99,26 +99,6 @@ new #[Title('Dashboard')] class extends Component {
                 </flux:button>
             </div>
         </div>
-    </div>
-
-    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-        @foreach ([
-            [__('Maths'), __('Number puzzles and maths questions.'), 'calculator', [[__('Open Maths'), 'maths.index', 'primary']]],
-            [__('Bible'), __('Daily verse and Bible quizzes from the stored King James text.'), 'book-open', [[__('Open Bible'), 'bible.index', 'primary'], [__('Take a quiz'), 'bible.quiz', 'filled']]],
-        ] as [$name, $summary, $icon, $links])
-            <div class="flex flex-col gap-3 rounded-2xl border border-zinc-200 p-5 dark:border-zinc-700" wire:key="module-{{ $icon }}">
-                <div class="flex items-center gap-3">
-                    <flux:icon :name="$icon" class="size-8 shrink-0 text-zinc-400" />
-                    <flux:heading size="xl">{{ $name }}</flux:heading>
-                </div>
-                <flux:text>{{ $summary }}</flux:text>
-                <div class="mt-auto flex flex-wrap gap-2">
-                    @foreach ($links as [$label, $route, $variant])
-                        <flux:button :href="route($route)" :variant="$variant" wire:navigate>{{ $label }}</flux:button>
-                    @endforeach
-                </div>
-            </div>
-        @endforeach
     </div>
 
     @if ($this->stats['audio_active'] === 0)
@@ -203,7 +183,7 @@ new #[Title('Dashboard')] class extends Component {
                         <flux:badge size="sm" :color="match ($video->render_status) { 'ready' => 'green', 'failed' => 'red', default => 'amber' }">{{ $video->render_status }}</flux:badge>
                     </div>
                 @empty
-                    <flux:text>{{ __('No videos yet. Open a module to make some.') }}</flux:text>
+                    <flux:text>{{ __('No videos yet. Make some in the Maths or Bible module.') }}</flux:text>
                 @endforelse
             </div>
         </div>

@@ -3,7 +3,7 @@
     "short_name": "Shorts Studio",
     "description": "Generate number-puzzle Shorts and publish them to YouTube automatically.",
     "id": "/",
-    "start_url": "/dashboard",
+    "start_url": "/modules",
     "scope": "/",
     "display": "standalone",
     "orientation": "any",

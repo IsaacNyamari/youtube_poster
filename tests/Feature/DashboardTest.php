@@ -25,11 +25,15 @@ class DashboardTest extends TestCase
         $response->assertOk();
     }
 
-    public function test_the_dashboard_offers_the_maths_and_bible_modules(): void
+    public function test_signed_in_users_choose_a_module_and_see_only_its_navigation(): void
     {
         $this->actingAs(User::factory()->create());
 
-        $this->get(route('dashboard'))->assertSee(route('maths.index'))->assertSee(route('bible.index'));
-        $this->get(route('maths.index'))->assertOk()->assertSee('Recent maths videos');
+        $this->get(route('login'))->assertRedirect(route('modules'));
+        $this->get(route('modules'))->assertOk()->assertSee(route('maths.index'))->assertSee(route('bible.index'));
+
+        $this->get(route('maths.index'))->assertSee('Maths puzzles')->assertDontSee('Daily verse');
+        $this->get(route('videos.index'))->assertSee('Maths puzzles')->assertDontSee('Daily verse');
+        $this->get(route('bible.index'))->assertSee('Daily verse')->assertDontSee('Maths puzzles');
     }
 }
