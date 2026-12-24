@@ -15,17 +15,11 @@
                     <flux:sidebar.item icon="home" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>
                         {{ __('Dashboard') }}
                     </flux:sidebar.item>
-                    <flux:sidebar.item icon="film" :href="route('videos.index')" :current="request()->routeIs('videos.*')" wire:navigate>
-                        {{ __('Videos') }}
-                    </flux:sidebar.item>
-                    <flux:sidebar.item icon="musical-note" :href="route('audio.index')" :current="request()->routeIs('audio.*')" wire:navigate>
-                        {{ __('Audio Library') }}
-                    </flux:sidebar.item>
-                    <flux:sidebar.item icon="calendar-days" :href="route('publishing.index')" :current="request()->routeIs('publishing.*')" wire:navigate>
-                        {{ __('Publishing') }}
-                    </flux:sidebar.item>
-                    <flux:sidebar.item icon="play-circle" :href="route('youtube.edit')" :current="request()->routeIs('youtube.*')" wire:navigate>
-                        {{ __('YouTube') }}
+                </flux:sidebar.group>
+
+                <flux:sidebar.group :heading="__('Maths')" class="grid">
+                    <flux:sidebar.item icon="calculator" :href="route('maths.index')" :current="request()->routeIs('maths.*')" wire:navigate>
+                        {{ __('Maths puzzles') }}
                     </flux:sidebar.item>
                 </flux:sidebar.group>
 
@@ -41,6 +35,21 @@
                             {{ __('Bible content') }}
                         </flux:sidebar.item>
                     @endif
+                </flux:sidebar.group>
+
+                <flux:sidebar.group :heading="__('Publishing')" class="grid">
+                    <flux:sidebar.item icon="film" :href="route('videos.index')" :current="request()->routeIs('videos.*')" wire:navigate>
+                        {{ __('Videos') }}
+                    </flux:sidebar.item>
+                    <flux:sidebar.item icon="musical-note" :href="route('audio.index')" :current="request()->routeIs('audio.*')" wire:navigate>
+                        {{ __('Audio Library') }}
+                    </flux:sidebar.item>
+                    <flux:sidebar.item icon="calendar-days" :href="route('publishing.index')" :current="request()->routeIs('publishing.*')" wire:navigate>
+                        {{ __('Publishing') }}
+                    </flux:sidebar.item>
+                    <flux:sidebar.item icon="play-circle" :href="route('youtube.edit')" :current="request()->routeIs('youtube.*')" wire:navigate>
+                        {{ __('YouTube') }}
+                    </flux:sidebar.item>
                 </flux:sidebar.group>
             </flux:sidebar.nav>
 

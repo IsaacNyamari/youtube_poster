@@ -1,27 +1,18 @@
 <?php
 
-use App\Jobs\GenerateVideosJob;
 use App\Models\AudioTrack;
 use App\Models\Video;
 use App\Models\YoutubeConnection;
 use App\Services\Shorts\PublishingSlots;
-use App\Services\Shorts\PuzzleTopics;
 use App\Services\Shorts\ShortsSettings;
 use Flux\Flux;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
 new #[Title('Dashboard')] class extends Component {
-    /** @var list<string> */
-    public array $topics = [];
-
-    public int $generateCount = 10;
-
     /**
      * @return array<string, int>
      */
@@ -77,23 +68,6 @@ new #[Title('Dashboard')] class extends Component {
         return ShortsSettings::isPaused();
     }
 
-    public function generate(): void
-    {
-        $this->validate(
-            [
-                'topics' => 'required|array|min:1',
-                'topics.*' => Rule::in(PuzzleTopics::keys()),
-                'generateCount' => 'required|integer|min:1|max:5000',
-            ],
-            ['topics.required' => __('Tick at least one topic first.')],
-        );
-
-        // Shuffled so that a small batch does not always favour the topics listed first.
-        GenerateVideosJob::dispatch($this->generateCount, Auth::id(), Arr::shuffle($this->topics));
-
-        Flux::toast(variant: 'success', text: __(':count videos queued for generation.', ['count' => $this->generateCount]));
-    }
-
     public function togglePause(): void
     {
         ShortsSettings::set('paused', ! ShortsSettings::isPaused());
@@ -113,8 +87,8 @@ new #[Title('Dashboard')] class extends Component {
 <section class="w-full space-y-6" wire:poll.10s>
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-            <flux:heading size="xl">{{ __('Shorts Dashboard') }}</flux:heading>
-            <flux:subheading>{{ __('Generate number and maths puzzles and publish them automatically.') }}</flux:subheading>
+            <flux:heading size="xl">{{ __('Dashboard') }}</flux:heading>
+            <flux:subheading>{{ __('Choose a module. Videos, audio and publishing are shared by both.') }}</flux:subheading>
         </div>
 
         <div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-end">
@@ -127,7 +101,25 @@ new #[Title('Dashboard')] class extends Component {
         </div>
     </div>
 
-    @include('partials.generate-panel')
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        @foreach ([
+            [__('Maths'), __('Number puzzles and maths questions.'), 'calculator', [[__('Open Maths'), 'maths.index', 'primary']]],
+            [__('Bible'), __('Daily verse and Bible quizzes from the stored King James text.'), 'book-open', [[__('Open Bible'), 'bible.index', 'primary'], [__('Take a quiz'), 'bible.quiz', 'filled']]],
+        ] as [$name, $summary, $icon, $links])
+            <div class="flex flex-col gap-3 rounded-2xl border border-zinc-200 p-5 dark:border-zinc-700" wire:key="module-{{ $icon }}">
+                <div class="flex items-center gap-3">
+                    <flux:icon :name="$icon" class="size-8 shrink-0 text-zinc-400" />
+                    <flux:heading size="xl">{{ $name }}</flux:heading>
+                </div>
+                <flux:text>{{ $summary }}</flux:text>
+                <div class="mt-auto flex flex-wrap gap-2">
+                    @foreach ($links as [$label, $route, $variant])
+                        <flux:button :href="route($route)" :variant="$variant" wire:navigate>{{ $label }}</flux:button>
+                    @endforeach
+                </div>
+            </div>
+        @endforeach
+    </div>
 
     @if ($this->stats['audio_active'] === 0)
         <flux:callout variant="warning" icon="exclamation-triangle" :heading="__('No active audio tracks')">
@@ -211,7 +203,7 @@ new #[Title('Dashboard')] class extends Component {
                         <flux:badge size="sm" :color="match ($video->render_status) { 'ready' => 'green', 'failed' => 'red', default => 'amber' }">{{ $video->render_status }}</flux:badge>
                     </div>
                 @empty
-                    <flux:text>{{ __('No videos yet. Generate your first batch above.') }}</flux:text>
+                    <flux:text>{{ __('No videos yet. Open a module to make some.') }}</flux:text>
                 @endforelse
             </div>
         </div>
