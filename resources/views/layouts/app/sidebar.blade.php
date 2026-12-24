@@ -28,6 +28,20 @@
                         {{ __('YouTube') }}
                     </flux:sidebar.item>
                 </flux:sidebar.group>
+
+                <flux:sidebar.group :heading="__('Bible')" class="grid">
+                    <flux:sidebar.item icon="book-open" :href="route('bible.index')" :current="request()->routeIs('bible.index')" wire:navigate>
+                        {{ __('Daily verse') }}
+                    </flux:sidebar.item>
+                    <flux:sidebar.item icon="academic-cap" :href="route('bible.quiz')" :current="request()->routeIs('bible.quiz')" wire:navigate>
+                        {{ __('Bible quiz') }}
+                    </flux:sidebar.item>
+                    @if (auth()->user()->is_admin)
+                        <flux:sidebar.item icon="pencil-square" :href="route('bible.admin')" :current="request()->routeIs('bible.admin')" wire:navigate>
+                            {{ __('Bible content') }}
+                        </flux:sidebar.item>
+                    @endif
+                </flux:sidebar.group>
             </flux:sidebar.nav>
 
             <flux:spacer />

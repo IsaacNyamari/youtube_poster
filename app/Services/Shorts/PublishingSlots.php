@@ -198,6 +198,7 @@ class PublishingSlots
     public function refit(): int
     {
         $ids = Video::query()
+            ->where('topic', '!=', PuzzleTopics::BIBLE_VERSE)
             ->where('publish_status', Video::PUBLISH_SCHEDULED)
             ->where('scheduled_at', '>', now()->addMinute())
             ->orderBy('scheduled_at')
@@ -232,13 +233,14 @@ class PublishingSlots
 
         return DB::transaction(function () use ($start, $times, $everyDays, $weekdays, $includeUnscheduled): int {
             $videos = Video::query()
+                ->where('topic', '!=', PuzzleTopics::BIBLE_VERSE)
                 ->where('publish_status', Video::PUBLISH_SCHEDULED)
                 ->where('scheduled_at', '>', now()->addMinute())
                 ->orderBy('scheduled_at')
                 ->get();
 
             if ($includeUnscheduled) {
-                $videos = $videos->concat(Video::query()->ready()->where('publish_status', Video::PUBLISH_PENDING)->orderBy('id')->get());
+                $videos = $videos->concat(Video::query()->ready()->where('topic', '!=', PuzzleTopics::BIBLE_VERSE)->where('publish_status', Video::PUBLISH_PENDING)->orderBy('id')->get());
             }
 
             Video::query()->whereKey($videos->modelKeys())->update(['scheduled_at' => null]);
@@ -309,6 +311,8 @@ class PublishingSlots
         $videos = Video::query()
             ->ready()
             ->where('publish_status', Video::PUBLISH_PENDING)
+            // Verse of the day videos are scheduled for their own date by the Bible automation.
+            ->where('topic', '!=', PuzzleTopics::BIBLE_VERSE)
             ->whereNull('scheduled_at')
             ->orderBy('id')
             ->cursor();

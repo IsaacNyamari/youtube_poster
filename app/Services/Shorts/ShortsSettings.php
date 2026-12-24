@@ -17,7 +17,7 @@ class ShortsSettings
      *
      * @var list<string>
      */
-    public const GLOBAL_KEYS = ['deploy_branch', 'deploy_webhook_secret'];
+    public const GLOBAL_KEYS = ['deploy_branch', 'deploy_webhook_secret', 'bible_verse_rules'];
 
     /**
      * @return array<string, mixed>
@@ -40,6 +40,10 @@ class ShortsSettings
             'extra_tags' => [],
             'upload_mode' => 'at_time',
             'notify_published' => true,
+            'bible_quizzes_per_day' => 0,
+            'bible_categories' => [],
+            'bible_verse_videos' => false,
+            'bible_verse_time' => '07:00',
         ];
     }
 

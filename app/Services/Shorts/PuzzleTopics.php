@@ -9,6 +9,20 @@ class PuzzleTopics
 {
     public const ODD_ONE_OUT = 'odd_one_out';
 
+    public const BIBLE_QUIZ = 'bible_quiz';
+
+    public const BIBLE_VERSE = 'bible_verse';
+
+    /**
+     * Bible videos are made by the Bible module, so they are not offered as topics to generate.
+     *
+     * @var array<string, string>
+     */
+    public const BIBLE = [
+        self::BIBLE_QUIZ => 'Bible Quiz',
+        self::BIBLE_VERSE => 'Verse of the Day',
+    ];
+
     /**
      * @var array<string, string>
      */
@@ -75,6 +89,6 @@ class PuzzleTopics
 
     public static function label(string $topic): string
     {
-        return self::all()[$topic] ?? $topic;
+        return self::all()[$topic] ?? self::BIBLE[$topic] ?? $topic;
     }
 }

@@ -486,7 +486,7 @@ new #[Title('Videos')] class extends Component {
 
                 <div class="text-sm text-zinc-500">
                     {{ __('Answer') }}: <strong>{{ $this->previewVideo->answerText() }}</strong>
-                    ({{ $this->previewVideo->isMath() ? $this->previewVideo->puzzleSummary() : __('row :r, column :c', ['r' => $this->previewVideo->answer_row + 1, 'c' => $this->previewVideo->answer_col + 1]) }})
+                    ({{ $this->previewVideo->isMath() || $this->previewVideo->isBible() ? $this->previewVideo->puzzleSummary() : __('row :r, column :c', ['r' => $this->previewVideo->answer_row + 1, 'c' => $this->previewVideo->answer_col + 1]) }})
                     · {{ __('Audio') }}: {{ $this->previewVideo->audioTrack?->title ?? __('none') }}
                 </div>
             </div>
