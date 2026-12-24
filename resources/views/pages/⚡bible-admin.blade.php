@@ -383,7 +383,7 @@ new #[Title('Bible content')] class extends Component {
                     @endif
                 </div>
             @empty
-                <flux:text>{{ __('None yet. Run: php artisan bible:import path/to/bible.json --code=KJV') }}</flux:text>
+                <flux:text>{{ __('None yet. Run: php artisan bible:import') }}</flux:text>
             @endforelse
         </div>
     @else

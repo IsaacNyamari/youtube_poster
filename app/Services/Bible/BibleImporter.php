@@ -108,12 +108,13 @@ class BibleImporter
 
     /**
      * Remove translators' margin notes ("{word: Heb. ...}"), keep the words printed in italics, drop paragraph marks.
+     * Apostrophes are made plain so that quotations typed by an administrator match.
      */
     private function clean(string $text): string
     {
         $text = preg_replace(['/\{[^{}]*:[^{}]*\}/u', '/[{}\[\]¶]/u', '/\s+/u'], ['', '', ' '], $text) ?? $text;
 
-        return trim($text);
+        return trim(str_replace('’', "'", $text));
     }
 
     /**
