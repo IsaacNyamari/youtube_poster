@@ -24,4 +24,12 @@ class DashboardTest extends TestCase
         $response = $this->get(route('dashboard'));
         $response->assertOk();
     }
+
+    public function test_the_dashboard_offers_the_maths_and_bible_modules(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->get(route('dashboard'))->assertSee(route('maths.index'))->assertSee(route('bible.index'));
+        $this->get(route('maths.index'))->assertOk()->assertSee('Recent maths videos');
+    }
 }

@@ -44,7 +44,7 @@ test('at least one topic must be ticked before videos are generated', function (
         ->assertHasNoErrors();
 
     Queue::assertPushed(GenerateVideosJob::class, fn (GenerateVideosJob $job): bool => collect($job->topics)->sort()->values()->all() === ['topology', 'vectors']);
-})->with(['pages::dashboard', 'pages::videos']);
+})->with(['pages::maths', 'pages::videos']);
 
 test('maths videos store their question and keep their topic when regenerated', function () {
     Queue::fake([RenderVideoJob::class]);
