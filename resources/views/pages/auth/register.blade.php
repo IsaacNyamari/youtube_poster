@@ -49,6 +49,13 @@
                 viewable
             />
 
+            <flux:radio.group name="module" :label="__('Choose your module')">
+                <flux:radio value="maths" :label="__('Maths')" :description="__('Number puzzles and maths questions')" :checked="old('module') === 'maths'" />
+                <flux:radio value="bible" :label="__('Bible')" :description="__('Daily verse and Bible quizzes')" :checked="old('module') === 'bible'" />
+            </flux:radio.group>
+
+            <flux:text class="text-sm">{{ __('You can choose only now. An administrator has to approve your account before you can use it.') }}</flux:text>
+
             <flux:button type="submit" variant="primary" class="w-full" data-test="register-user-button">
                 {{ __('Create account') }}
             </flux:button>

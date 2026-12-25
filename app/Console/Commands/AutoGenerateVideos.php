@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Jobs\GenerateVideosJob;
 use App\Models\User;
 use App\Models\YoutubeConnection;
+use App\Services\Shorts\Module;
 use App\Services\Shorts\ShortsSettings;
 use App\Support\Tenant;
 use Carbon\CarbonImmutable;
@@ -35,7 +36,7 @@ class AutoGenerateVideos extends Command
      */
     private function generateFor(User $user): int
     {
-        if (! ShortsSettings::get('auto_generate')) {
+        if (! $user->canAccessModule(Module::MATHS) || ! ShortsSettings::get('auto_generate')) {
             return 0;
         }
 

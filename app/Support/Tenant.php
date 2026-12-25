@@ -47,13 +47,15 @@ class Tenant
     }
 
     /**
-     * Run a callback once for every user, each inside that user's context.
+     * Run a callback once for every approved user, each inside that user's context.
      *
      * @param  callable(User): void  $callback
      */
     public static function eachUser(callable $callback): void
     {
-        User::query()->orderBy('id')->each(function (User $user) use ($callback): void {
+        $approved = User::query()->where(fn ($query) => $query->where('is_admin', true)->orWhereNotNull('approved_at'));
+
+        $approved->orderBy('id')->each(function (User $user) use ($callback): void {
             self::run($user->id, fn () => $callback($user));
         });
     }

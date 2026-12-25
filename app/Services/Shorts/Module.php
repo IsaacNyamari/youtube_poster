@@ -2,6 +2,8 @@
 
 namespace App\Services\Shorts;
 
+use Illuminate\Support\Facades\Auth;
+
 /**
  * The module the user picked after logging in. Shared pages show only that module's videos.
  */
@@ -13,7 +15,10 @@ class Module
 
     public static function current(): string
     {
-        return session('module') === self::BIBLE ? self::BIBLE : self::MATHS;
+        $allowed = Auth::user()?->allowedModules() ?? [self::MATHS, self::BIBLE];
+        $selected = session('module');
+
+        return in_array($selected, $allowed, true) ? $selected : ($allowed[0] ?? self::MATHS);
     }
 
     public static function select(string $module): void

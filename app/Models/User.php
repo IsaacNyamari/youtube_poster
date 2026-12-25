@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\Shorts\Module;
+use Carbon\CarbonInterface;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -22,6 +24,8 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string $name
  * @property string $email
  * @property bool $is_admin
+ * @property CarbonInterface|null $approved_at
+ * @property list<string>|null $modules
  * @property Carbon|null $email_verified_at
  * @property string $password
  * @property string|null $two_factor_secret
@@ -49,7 +53,43 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_admin' => 'boolean',
+            'approved_at' => 'datetime',
+            'modules' => 'array',
         ];
+    }
+
+    public function isApproved(): bool
+    {
+        return $this->is_admin || $this->approved_at !== null;
+    }
+
+    /**
+     * Administrators have every module; everyone else has the ones they registered for or were given.
+     *
+     * @return list<string>
+     */
+    public function allowedModules(): array
+    {
+        $all = [Module::MATHS, Module::BIBLE];
+
+        return $this->is_admin ? $all : array_values(array_intersect($all, $this->modules ?? []));
+    }
+
+    public function canAccessModule(string $module): bool
+    {
+        return in_array($module, $this->allowedModules(), true);
+    }
+
+    /**
+     * The video topics this user's automation may work on, or null when nothing is off limits.
+     *
+     * @return list<string>|null
+     */
+    public function allowedTopics(): ?array
+    {
+        $modules = $this->allowedModules();
+
+        return count($modules) > 1 ? null : array_merge([], ...array_map(Module::topics(...), $modules));
     }
 
     public function videos(): HasMany

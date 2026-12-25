@@ -18,6 +18,11 @@ new #[Title('Dashboard')] class extends Component {
     #[Locked]
     public string $module = Module::MATHS;
 
+    public function hydrate(): void
+    {
+        abort_unless(auth()->user()->canAccessModule($this->module), 403);
+    }
+
     public function mount(): void
     {
         $this->module = Module::current();

@@ -27,7 +27,7 @@ class PublishDueVideos extends Command
         $queued = 0;
 
         Tenant::eachUser(function ($user) use (&$queued): void {
-            $queued += $this->queueDueFor();
+            $queued += $this->queueDueFor($user->allowedTopics());
         });
 
         $this->info("Queued {$queued} upload(s).");
@@ -37,8 +37,10 @@ class PublishDueVideos extends Command
 
     /**
      * Claim and queue the due videos of the current user.
+     *
+     * @param  list<string>|null  $topics  Limit to these topics.
      */
-    private function queueDueFor(): int
+    private function queueDueFor(?array $topics): int
     {
         if (ShortsSettings::isPaused() || ShortsSettings::quotaBlockedUntil() !== null) {
             return 0;
@@ -54,6 +56,7 @@ class PublishDueVideos extends Command
 
         $due = Video::query()
             ->ready()
+            ->when($topics !== null, fn ($query) => $query->whereIn('topic', $topics))
             ->where('publish_status', Video::PUBLISH_SCHEDULED)
             ->where('scheduled_at', '<=', $cutoff)
             ->orderBy('scheduled_at')
