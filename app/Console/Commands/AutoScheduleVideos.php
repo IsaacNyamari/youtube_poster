@@ -22,7 +22,7 @@ class AutoScheduleVideos extends Command
                 return;
             }
 
-            $total += $slots->autoFill();
+            $total += $slots->autoFill($user->allowedTopics());
         });
 
         $this->info("Scheduled {$total} video(s).");

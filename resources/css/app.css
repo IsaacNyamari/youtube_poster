@@ -47,8 +47,8 @@
     }
 }
 
-/* Checkbox fields are left alone so that their label stays beside the box. */
-[data-flux-field]:not(ui-radio, ui-checkbox, :has(> [data-flux-checkbox] ~ [data-flux-label])) {
+/* Checkbox and radio fields are left alone so that their label stays beside the box. */
+[data-flux-field]:not(ui-radio, ui-checkbox, :has(> [data-flux-checkbox] ~ [data-flux-label]), :has(> [data-flux-radio] ~ [data-flux-label])) {
     @apply grid grid-cols-1 gap-2;
 }
 

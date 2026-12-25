@@ -45,6 +45,11 @@ new #[Title('Publishing')] class extends Component {
 
     public bool $rescheduleUnscheduled = false;
 
+    public function hydrate(): void
+    {
+        abort_unless(auth()->user()->canAccessModule($this->module), 403);
+    }
+
     public function mount(): void
     {
         $this->module = Module::current();

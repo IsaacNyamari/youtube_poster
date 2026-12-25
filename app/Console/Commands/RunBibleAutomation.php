@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\BibleLog;
 use App\Models\BibleTranslation;
 use App\Services\Bible\BibleAutomation;
+use App\Services\Shorts\Module;
 use App\Support\Tenant;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -27,6 +28,10 @@ class RunBibleAutomation extends Command
         $queued = 0;
 
         Tenant::eachUser(function ($user) use ($automation, &$queued): void {
+            if (! $user->canAccessModule(Module::BIBLE)) {
+                return;
+            }
+
             try {
                 $queued += $automation->runForCurrentUser();
             } catch (Throwable $e) {

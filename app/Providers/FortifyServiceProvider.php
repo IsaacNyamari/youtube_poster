@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Http\Middleware\EnsureUserIsApproved;
+use App\Http\Middleware\UseModule;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -31,16 +33,18 @@ class FortifyServiceProvider extends ServiceProvider
         $this->configureActions();
         $this->configureViews();
         $this->configureRateLimiting();
-        $this->configurePasswordConfirmation();
+        $this->configurePersistentMiddleware();
     }
 
     /**
-     * Require a recent password confirmation for Livewire requests from pages that require one.
+     * Re-check the page's access rules on Livewire requests: password confirmation, approval and module access.
      */
-    private function configurePasswordConfirmation(): void
+    private function configurePersistentMiddleware(): void
     {
         Livewire::addPersistentMiddleware([
             RequirePassword::class,
+            EnsureUserIsApproved::class,
+            UseModule::class,
         ]);
     }
 

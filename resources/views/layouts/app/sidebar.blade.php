@@ -17,9 +17,16 @@
                     <flux:sidebar.item icon="home" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>
                         {{ __('Dashboard') }}
                     </flux:sidebar.item>
-                    <flux:sidebar.item icon="squares-2x2" :href="route('modules')">
-                        {{ __('Switch module') }}
-                    </flux:sidebar.item>
+                    @if (count(auth()->user()->allowedModules()) > 1)
+                        <flux:sidebar.item icon="squares-2x2" :href="route('modules')">
+                            {{ __('Switch module') }}
+                        </flux:sidebar.item>
+                    @endif
+                    @if (auth()->user()->is_admin)
+                        <flux:sidebar.item icon="users" :href="route('users.index')" :current="request()->routeIs('users.*')" :badge="\App\Models\User::query()->where('is_admin', false)->whereNull('approved_at')->count() ?: null" wire:navigate>
+                            {{ __('Users') }}
+                        </flux:sidebar.item>
+                    @endif
                 </flux:sidebar.group>
 
                 @if ($module === 'maths')
